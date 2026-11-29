@@ -12,14 +12,14 @@ export default function Dashboard() {
     const getProfile = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) {
-        router.push('/login')
+        window.location.href = '/login'
         return
       }
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single()
       setProfile(data)
     }
     getProfile()
-  }, [router])
+  }, [])
 
   if (!profile) return (
     <div className="min-h-screen bg-black flex items-center justify-center">
@@ -41,7 +41,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-4">
             <span className="text-sm text-gray-300">{profile.full_name}</span>
             <button
-              onClick={() => supabase.auth.signOut().then(() => router.push('/login'))}
+              onClick={() => supabase.auth.signOut().then(() => window.location.href = '/login')}
               className="text-sm bg-orange-500 hover:bg-orange-600 px-4 py-2 rounded-lg"
             >
               Sair
@@ -59,28 +59,28 @@ export default function Dashboard() {
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition">
+          <a href="/lojas" className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition block">
             <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
               <span className="text-orange-500 text-xl">🏪</span>
             </div>
             <h3 className="font-semibold text-lg text-gray-800">Lojas</h3>
             <p className="text-gray-500 text-sm mt-1">Gerenciar lojas</p>
-          </div>
+          </a>
           
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
             <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
               <span className="text-orange-500 text-xl">📋</span>
             </div>
             <h3 className="font-semibold text-lg text-gray-800">Ordens de Serviço</h3>
-            <p className="text-gray-500 text-sm mt-1">Criar e acompanhar</p>
+            <p className="text-gray-500 text-sm mt-1">Em breve</p>
           </div>
           
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
             <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
               <span className="text-orange-500 text-xl">📄</span>
             </div>
             <h3 className="font-semibold text-lg text-gray-800">Orçamentos</h3>
-            <p className="text-gray-500 text-sm mt-1">Criar orçamentos</p>
+            <p className="text-gray-500 text-sm mt-1">Em breve</p>
           </div>
         </div>
       </main>
