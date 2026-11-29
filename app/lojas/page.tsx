@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 
 export default function Dashboard() {
   const [profile, setProfile] = useState<any>(null)
@@ -60,13 +59,16 @@ export default function Dashboard() {
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Link href="/lojas" className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition block">
+          <button
+            onClick={() => router.push('/lojas')}
+            className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition text-left"
+          >
             <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
               <span className="text-orange-500 text-xl">🏪</span>
             </div>
             <h3 className="font-semibold text-lg text-gray-800">Lojas</h3>
             <p className="text-gray-500 text-sm mt-1">Gerenciar lojas</p>
-          </Link>
+          </button>
           
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
             <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
