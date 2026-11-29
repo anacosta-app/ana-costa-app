@@ -2,71 +2,87 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
-export default function LojasPage() {
-  const [lojas, setLojas] = useState<any[]>([])
-  const [nome, setNome] = useState('')
-  const [endereco, setEndereco] = useState('')
+export default function Dashboard() {
+  const [profile, setProfile] = useState<any>(null)
+  const router = useRouter()
 
   useEffect(() => {
-    fetchLojas()
-  }, [])
+    const getProfile = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        router.push('/login')
+        return
+      }
+      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+      setProfile(data)
+    }
+    getProfile()
+  }, [router])
 
-  const fetchLojas = async () => {
-    const { data } = await supabase.from('lojas').select('*').order('nome')
-    setLojas(data || [])
-  }
-
-  const addLoja = async (e: React.FormEvent) => {
-    e.preventDefault()
-    await supabase.from('lojas').insert({ nome, endereco })
-    setNome('')
-    setEndereco('')
-    fetchLojas()
-  }
+  if (!profile) return (
+    <div className="min-h-screen bg-black flex items-center justify-center">
+      <p className="text-white">Carregando...</p>
+    </div>
+  )
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-black text-white px-6 py-4">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
-          <Link href="/dashboard" className="text-orange-400">← Voltar</Link>
-          <h1 className="font-bold">Lojas</h1>
+      <header className="bg-black text-white">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center font-bold">AC</div>
+            <div>
+              <h1 className="font-bold text-lg">Ana Costa</h1>
+              <p className="text-orange-400 text-xs">Portas de Aço</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-gray-300">{profile.full_name}</span>
+            <button
+              onClick={() => supabase.auth.signOut().then(() => router.push('/login'))}
+              className="text-sm bg-orange-500 hover:bg-orange-600 px-4 py-2 rounded-lg"
+            >
+              Sair
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto p-6">
-        <form onSubmit={addLoja} className="bg-white p-6 rounded-xl shadow mb-6">
-          <h2 className="font-semibold mb-4">Adicionar Loja</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <input
-              type="text"
-              placeholder="Nome da loja"
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              className="border rounded-lg px-4 py-2"
-              required
-            />
-            <input
-              type="text"
-              placeholder="Endereço"
-              value={endereco}
-              onChange={(e) => setEndereco(e.target.value)}
-              className="border rounded-lg px-4 py-2"
-            />
-          </div>
-          <button type="submit" className="mt-4 bg-orange-500 text-white px-6 py-2 rounded-lg">
-            Salvar
-          </button>
-        </form>
-
-        <div className="space-y-3">
-          {lojas.map((loja) => (
-            <div key={loja.id} className="bg-white p-4 rounded-xl shadow">
-              <h3 className="font-semibold">{loja.nome}</h3>
-              <p className="text-sm text-gray-500">{loja.endereco}</p>
+      <main className="max-w-6xl mx-auto p-6">
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-gray-800">Olá, {profile.full_name}</h2>
+          <p className="text-orange-500 font-medium">
+            {profile.role === 'ceo' ? 'CEO' : profile.role === 'gerente' ? 'Gerente' : 'Usuário'}
+          </p>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Link href="/lojas" className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition block">
+            <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
+              <span className="text-orange-500 text-xl">🏪</span>
             </div>
-          ))}
+            <h3 className="font-semibold text-lg text-gray-800">Lojas</h3>
+            <p className="text-gray-500 text-sm mt-1">Gerenciar lojas</p>
+          </Link>
+          
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
+              <span className="text-orange-500 text-xl">📋</span>
+            </div>
+            <h3 className="font-semibold text-lg text-gray-800">Ordens de Serviço</h3>
+            <p className="text-gray-500 text-sm mt-1">Em breve</p>
+          </div>
+          
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
+              <span className="text-orange-500 text-xl">📄</span>
+            </div>
+            <h3 className="font-semibold text-lg text-gray-800">Orçamentos</h3>
+            <p className="text-gray-500 text-sm mt-1">Em breve</p>
+          </div>
         </div>
       </main>
     </div>
