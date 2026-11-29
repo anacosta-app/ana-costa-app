@@ -5,14 +5,7 @@ module.exports = {
     './components/**/*.{js,ts,jsx,tsx}',
   ],
   theme: {
-    extend: {
-      colors: {
-        orange: {
-          500: '#FF6B00',
-          600: '#E65C00',
-        },
-      },
-    },
+    extend: {},
   },
   plugins: [],
 }
