@@ -6,23 +6,20 @@ import { supabase } from '@/lib/supabase'
 export default function AgendaPage() {
   const [agenda, setAgenda] = useState<any[]>([])
   const [lojas, setLojas] = useState<any[]>([])
-  const [usuarios, setUsuarios] = useState<any[]>([])
   const [data, setData] = useState('')
   const [horario, setHorario] = useState('')
   const [descricao, setDescricao] = useState('')
   const [lojaId, setLojaId] = useState('')
-  const [userId, setUserId] = useState('')
 
   useEffect(() => {
     fetchAgenda()
     fetchLojas()
-    fetchUsuarios()
   }, [])
 
   const fetchAgenda = async () => {
     const { data } = await supabase
       .from('agenda')
-      .select('*, lojas(nome, endereco)')
+      .select('*, lojas(nome, endereco), ordens_servico(numero, status)')
       .order('data', { ascending: true })
     setAgenda(data || [])
   }
@@ -32,25 +29,30 @@ export default function AgendaPage() {
     setLojas(data || [])
   }
 
-  const fetchUsuarios = async () => {
-    const { data } = await supabase.from('pre_cadastro').select('*').eq('usado', true)
-    setUsuarios(data || [])
-  }
-
   const addAgenda = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    const numero = 'OS-' + Date.now().toString().slice(-6)
+    
+    const { data: osData } = await supabase.from('ordens_servico').insert({
+      loja_id: lojaId || null,
+      numero: numero,
+      observacoes: descricao,
+      itens: [{ descricao: descricao, local: '', fotos: [], feito: false }]
+    }).select().single()
+
     await supabase.from('agenda').insert({
       data,
       horario,
       descricao,
       loja_id: lojaId || null,
-      user_id: userId || null
+      os_id: osData?.id
     })
+
     setData('')
     setHorario('')
     setDescricao('')
     setLojaId('')
-    setUserId('')
     fetchAgenda()
   }
 
@@ -100,8 +102,9 @@ export default function AgendaPage() {
               value={lojaId}
               onChange={(e) => setLojaId(e.target.value)}
               className="w-full border rounded-lg px-3 py-2 text-sm"
+              required
             >
-              <option value="">Selecione a loja (opcional)</option>
+              <option value="">Selecione a loja</option>
               {lojas.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.nome} - {l.endereco}
@@ -125,6 +128,14 @@ export default function AgendaPage() {
                   <h3 className="font-semibold">{item.descricao}</h3>
                   {item.lojas && (
                     <p className="text-xs text-gray-400">{item.lojas.nome} - {item.lojas.endereco}</p>
+                  )}
+                  {item.ordens_servico && (
+                    <a 
+                      href={`/ordens?os=${item.os_id}`}
+                      className="text-xs text-orange-500 mt-1 inline-block"
+                    >
+                      OS: {item.ordens_servico.numero} →
+                    </a>
                   )}
                 </div>
                 <span className={`text-xs px-2 py-1 rounded-full ${
