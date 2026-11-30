@@ -32,7 +32,7 @@ export default function DashboardPage() {
       <header className="bg-black text-white px-6 py-3">
         <div className="max-w-6xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="Ana Costa" className="h-12" />
+            <img src="/logo2.png" alt="Ana Costa" className="h-12" />
           </div>
           <div className="flex items-center gap-4">
             <span className="text-xs bg-orange-500 px-2 py-1 rounded">{role}</span>
@@ -76,10 +76,12 @@ export default function DashboardPage() {
             </a>
           )}
           
-          <a href="/despesas" className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition border-l-4 border-orange-500">
-            <div className="text-3xl mb-2">💰</div>
-            <h3 className="font-semibold text-gray-800">Despesas</h3>
-          </a>
+          {role !== 'terceirizado' && (
+            <a href="/despesas" className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition border-l-4 border-orange-500">
+              <div className="text-3xl mb-2">💰</div>
+              <h3 className="font-semibold text-gray-800">Despesas</h3>
+            </a>
+          )}
           
           {isAdmin && (
             <a href="/pre-cadastro" className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition border-l-4 border-orange-500">
