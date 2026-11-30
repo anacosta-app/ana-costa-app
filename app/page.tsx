@@ -32,7 +32,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-gradient-to-b from-black to-gray-900 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
         <div className="text-center mb-8">
-          <img src="/logo.png" alt="Ana Costa" className="h-24 mx-auto mb-4" />
+          <img src="/logo2.png" alt="Ana Costa" className="h-24 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-gray-800">Ana Costa</h1>
           <p className="text-gray-500 text-sm">Portas de Aço</p>
         </div>
