@@ -52,7 +52,7 @@ export default function AgendaPage() {
   }
 
   const fetchFuncionarios = async () => {
-    const { data } = await supabase.from('pre_cadastro').select('*').eq('usado', true)
+    const { data } = await supabase.from('pre_cadastro').select('*')
     setFuncionarios(data || [])
   }
 
