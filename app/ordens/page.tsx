@@ -130,36 +130,113 @@ export default function OrdensPage() {
     return urls
   }
 
-  const gerarPDF = (os: any) => {
+  const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
     const data = new Date().toLocaleDateString('pt-BR')
     
-    doc.setFontSize(18)
-    doc.text('Ana Costa Portas de Aço', 105, 20, { align: 'center' })
-    doc.setFontSize(12)
-    doc.text('Relatório de Ordem de Serviço', 105, 30, { align: 'center' })
+    doc.setFillColor(0, 0, 0)
+    doc.rect(0, 0, 210, 35, 'F')
     
+    doc.setTextColor(255, 140, 0)
+    doc.setFontSize(16)
+    doc.text('ANA COSTA PORTAS DE AÇO', 105, 15, { align: 'center' })
+    doc.setTextColor(255, 255, 255)
     doc.setFontSize(10)
-    doc.text(`Número: ${os.numero}`, 20, 45)
-    doc.text(`Data: ${data}`, 20, 52)
-    doc.text(`Loja: ${os.lojas?.nome || ''}`, 20, 59)
-    doc.text(`Endereço: ${os.lojas?.endereco || ''}`, 20, 66)
-    doc.text(`Cidade: ${os.lojas?.cidade || ''}`, 20, 73)
+    doc.text('Relatório de Ordem de Serviço', 105, 25, { align: 'center' })
+    
+    doc.setTextColor(0, 0, 0)
+    doc.setFontSize(11)
+    let y = 50
+    
+    doc.setFont('helvetica', 'bold')
+    doc.text('Número:', 20, y)
+    doc.setFont('helvetica', 'normal')
+    doc.text(os.numero, 50, y)
+    
+    y += 8
+    doc.setFont('helvetica', 'bold')
+    doc.text('Data:', 20, y)
+    doc.setFont('helvetica', 'normal')
+    doc.text(data, 50, y)
+    
+    y += 8
+    doc.setFont('helvetica', 'bold')
+    doc.text('Loja:', 20, y)
+    doc.setFont('helvetica', 'normal')
+    doc.text(os.lojas?.nome || '', 50, y)
+    
+    y += 8
+    doc.setFont('helvetica', 'bold')
+    doc.text('Endereço:', 20, y)
+    doc.setFont('helvetica', 'normal')
+    doc.text(os.lojas?.endereco || '', 50, y)
+    
+    y += 8
+    doc.setFont('helvetica', 'bold')
+    doc.text('Cidade:', 20, y)
+    doc.setFont('helvetica', 'normal')
+    doc.text(os.lojas?.cidade || '', 50, y)
     
     if (os.observacoes) {
-      doc.text(`Observações: ${os.observacoes}`, 20, 85)
+      y += 12
+      doc.setFont('helvetica', 'bold')
+      doc.text('Observações:', 20, y)
+      doc.setFont('helvetica', 'normal')
+      y += 6
+      const lines = doc.splitTextToSize(os.observacoes, 170)
+      doc.text(lines, 20, y)
+      y += lines.length * 6
     }
     
     if (os.nome_gerente) {
-      doc.text(`Gerente: ${os.nome_gerente}`, 20, 100)
+      y += 10
+      doc.setFont('helvetica', 'bold')
+      doc.text('Gerente:', 20, y)
+      doc.setFont('helvetica', 'normal')
+      doc.text(os.nome_gerente, 50, y)
     }
     
     if (os.assinatura) {
-      doc.addImage(os.assinatura, 'PNG', 20, 110, 60, 30)
+      y += 10
+      doc.setFont('helvetica', 'bold')
+      doc.text('Assinatura:', 20, y)
+      y += 5
+      doc.addImage(os.assinatura, 'PNG', 20, y, 50, 25)
+      y += 30
     }
     
-    doc.text('Rua João Maria Horta, 30 - São Vicente/SP', 105, 280, { align: 'center' })
-    doc.text('Tel: (13) 99627-1683 | portasdeacoanacosta@gmail.com', 105, 287, { align: 'center' })
+    if (os.fotos && os.fotos.length > 0) {
+      y += 10
+      doc.setFont('helvetica', 'bold')
+      doc.text('Fotos:', 20, y)
+      y += 5
+      
+      for (let i = 0; i < os.fotos.length; i++) {
+        if (y > 250) {
+          doc.addPage()
+          y = 20
+        }
+        try {
+          const img = await fetch(os.fotos[i]).then(r => r.blob())
+          const reader = new FileReader()
+          const base64 = await new Promise<string>((resolve) => {
+            reader.onloadend = () => resolve(reader.result as string)
+            reader.readAsDataURL(img)
+          })
+          doc.addImage(base64, 'JPEG', 20, y, 80, 60)
+          y += 65
+        } catch (e) {
+          console.error('Erro ao carregar foto', e)
+        }
+      }
+    }
+    
+    doc.setFillColor(0, 0, 0)
+    doc.rect(0, 280, 210, 17, 'F')
+    doc.setTextColor(255, 140, 0)
+    doc.setFontSize(8)
+    doc.text('Rua João Maria Horta, 30 - São Vicente/SP | Tel: (13) 99627-1683', 105, 287, { align: 'center' })
+    doc.text('portasdeacoanacosta@gmail.com', 105, 292, { align: 'center' })
     
     doc.save(`${os.numero}.pdf`)
   }
@@ -167,6 +244,7 @@ export default function OrdensPage() {
   const addOrdem = async (e: React.FormEvent) => {
     e.preventDefault()
     let selectedLojaId = lojaId
+    let nomeLojaFinal = ''
 
     if (novaLoja && nomeLoja) {
       const { data } = await supabase.from('lojas').insert({
@@ -175,7 +253,10 @@ export default function OrdensPage() {
         cidade: cidadeLoja
       }).select().single()
       selectedLojaId = data.id
+      nomeLojaFinal = `OXXO - ${nomeLoja}`
       fetchLojas()
+    } else {
+      nomeLojaFinal = lojas.find(l => l.id === lojaId)?.nome || ''
     }
 
     const numero = 'OS-' + Date.now().toString().slice(-6)
@@ -191,6 +272,16 @@ export default function OrdensPage() {
       const urls = await uploadFotos(osData.id)
       await supabase.from('ordens_servico').update({ fotos: urls }).eq('id', osData.id)
     }
+
+    await fetch('/api/enviar-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        numero: numero,
+        loja: nomeLojaFinal,
+        email: 'portasdeacoanacosta@gmail.com'
+      })
+    })
 
     setLojaId('')
     setObservacoes('')
