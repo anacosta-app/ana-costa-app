@@ -26,12 +26,18 @@ export default function OrdensPage() {
   const [assinatura, setAssinatura] = useState<string | null>(null)
   const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', local: '', fotos: [], feito: false }])
   const [osAberta, setOsAberta] = useState<any | null>(null)
+  const [userRole, setUserRole] = useState('')
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
 
   useEffect(() => {
     fetchOrdens()
     fetchLojas()
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        setUserRole(data.user.user_metadata?.funcao || 'funcionario')
+      }
+    })
   }, [])
 
   const fetchLojas = async () => {
@@ -51,6 +57,8 @@ export default function OrdensPage() {
     l.nome.toLowerCase().includes(buscaLoja.toLowerCase()) ||
     l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
   )
+
+  const isAdmin = userRole === 'ceo' || userRole === 'gerente'
 
   const addItem = () => {
     setItens([...itens, { descricao: '', local: '', fotos: [], feito: false }])
@@ -157,7 +165,6 @@ export default function OrdensPage() {
   const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
     
-    // Logo
     try {
       const logoImg = new Image()
       logoImg.crossOrigin = 'anonymous'
@@ -171,7 +178,6 @@ export default function OrdensPage() {
       console.log('Logo não carregou')
     }
 
-    // Cabeçalho
     doc.setFontSize(18)
     doc.setTextColor(255, 102, 0)
     doc.text('ANA COSTA', 70, 20)
@@ -183,7 +189,6 @@ export default function OrdensPage() {
     doc.setLineWidth(0.5)
     doc.line(10, 40, 200, 40)
 
-    // Dados da OS
     doc.setFontSize(14)
     doc.setTextColor(0)
     doc.text(`Ordem de Serviço: ${os.numero}`, 10, 50)
@@ -198,7 +203,6 @@ export default function OrdensPage() {
       doc.text(`Gerente: ${os.nome_gerente}`, 10, 79)
     }
 
-    // Serviços
     let y = 90
     doc.setFontSize(12)
     doc.setTextColor(0)
@@ -219,7 +223,6 @@ export default function OrdensPage() {
       y += 12
     })
 
-    // Observações
     if (os.observacoes) {
       y += 5
       doc.setFontSize(12)
@@ -230,7 +233,6 @@ export default function OrdensPage() {
       doc.text(os.observacoes, 10, y + 8)
     }
 
-    // Assinatura
     if (os.assinatura) {
       y += 25
       doc.setFontSize(10)
@@ -243,7 +245,6 @@ export default function OrdensPage() {
       }
     }
 
-    // Rodapé
     doc.setFontSize(8)
     doc.setTextColor(150)
     doc.text('Ana Costa Portas de Aço - (13) 99627-1683', 10, 285)
@@ -274,19 +275,15 @@ export default function OrdensPage() {
   const addOrdem = async (e: React.FormEvent) => {
     e.preventDefault()
     let selectedLojaId = lojaId
-    let nomeLojaFinal = ''
 
-    if (novaLoja && nomeLoja) {
+    if (novaLoja && nomeLoja && isAdmin) {
       const { data } = await supabase.from('lojas').insert({
         nome: `OXXO - ${nomeLoja}`,
         endereco: enderecoLoja,
         cidade: cidadeLoja
       }).select().single()
       selectedLojaId = data.id
-      nomeLojaFinal = `OXXO - ${nomeLoja}`
       fetchLojas()
-    } else {
-      nomeLojaFinal = lojas.find(l => l.id === lojaId)?.nome || ''
     }
 
     const numero = 'OS-' + Date.now().toString().slice(-6)
@@ -353,17 +350,19 @@ export default function OrdensPage() {
               <h2 className="font-semibold mb-4">Nova Ordem de Serviço</h2>
               
               <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={novaLoja}
-                    onChange={(e) => setNovaLoja(e.target.checked)}
-                    className="w-4 h-4"
-                  />
-                  <label className="text-sm">Cadastrar nova loja</label>
-                </div>
+                {isAdmin && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={novaLoja}
+                      onChange={(e) => setNovaLoja(e.target.checked)}
+                      className="w-4 h-4"
+                    />
+                    <label className="text-sm">Cadastrar nova loja</label>
+                  </div>
+                )}
 
-                {novaLoja ? (
+                {novaLoja && isAdmin ? (
                   <div className="space-y-2 p-3 bg-orange-50 rounded-xl">
                     <input
                       type="text"
