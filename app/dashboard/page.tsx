@@ -67,13 +67,13 @@ export default function Dashboard() {
             <p className="text-gray-500 text-sm mt-1">Gerenciar lojas</p>
           </a>
           
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+          <a href="/ordens" className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition block">
             <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
               <span className="text-orange-500 text-xl">📋</span>
             </div>
             <h3 className="font-semibold text-lg text-gray-800">Ordens de Serviço</h3>
-            <p className="text-gray-500 text-sm mt-1">Em breve</p>
-          </div>
+            <p className="text-gray-500 text-sm mt-1">Criar e acompanhar</p>
+          </a>
           
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
             <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
