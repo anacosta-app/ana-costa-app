@@ -13,6 +13,7 @@ export default function OrdensPage() {
   const [enderecoLoja, setEnderecoLoja] = useState('')
   const [cidadeLoja, setCidadeLoja] = useState('')
   const [fotos, setFotos] = useState<string[]>([])
+  const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -210,7 +211,13 @@ export default function OrdensPage() {
               {fotos.length > 0 && (
                 <div className="mt-3 flex gap-2 flex-wrap">
                   {fotos.map((url, i) => (
-                    <img key={i} src={url} alt={`Foto ${i+1}`} className="w-20 h-20 object-cover rounded" />
+                    <img 
+                      key={i} 
+                      src={url} 
+                      alt={`Foto ${i+1}`} 
+                      className="w-20 h-20 object-cover rounded cursor-pointer"
+                      onClick={() => setFotoAmpliada(url)}
+                    />
                   ))}
                 </div>
               )}
@@ -239,6 +246,21 @@ export default function OrdensPage() {
           ))}
         </div>
       </main>
+
+      {fotoAmpliada && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50"
+          onClick={() => setFotoAmpliada(null)}
+        >
+          <img src={fotoAmpliada} alt="Foto ampliada" className="max-w-full max-h-full p-4" />
+          <button 
+            className="absolute top-4 right-4 text-white text-3xl"
+            onClick={() => setFotoAmpliada(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   )
 }
