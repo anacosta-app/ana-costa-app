@@ -93,71 +93,89 @@ export default function AgendaPage() {
   const isAdmin = userRole === 'ceo' || userRole === 'gerente'
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-gray-50">
       <header className="bg-black text-white px-4 py-3">
         <div className="flex justify-between items-center">
           <a href="/dashboard" className="text-orange-400">← Voltar</a>
-          <h1 className="font-bold">Agenda</h1>
+          <div className="flex items-center gap-2">
+            <img src="/logo2.png" alt="" className="h-8" />
+            <h1 className="font-bold">Agenda</h1>
+          </div>
           <div className="w-16"></div>
         </div>
       </header>
 
-      <main className="p-4">
+      <main className="p-4 max-w-2xl mx-auto">
         {isAdmin && (
-          <form onSubmit={addAgenda} className="bg-white rounded-2xl shadow-sm mb-4 p-4">
-            <h2 className="font-semibold mb-4">Novo agendamento</h2>
+          <form onSubmit={addAgenda} className="bg-white rounded-2xl shadow-sm mb-6 p-5 border-l-4 border-orange-500">
+            <h2 className="font-semibold mb-4 text-gray-800">Novo agendamento</h2>
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Data</label>
+                  <input
+                    type="date"
+                    value={data}
+                    onChange={(e) => setData(e.target.value)}
+                    className="w-full border rounded-xl px-3 py-2 text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Horário</label>
+                  <input
+                    type="time"
+                    value={horario}
+                    onChange={(e) => setHorario(e.target.value)}
+                    className="w-full border rounded-xl px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">Descrição</label>
                 <input
-                  type="date"
-                  value={data}
-                  onChange={(e) => setData(e.target.value)}
-                  className="border rounded-lg px-3 py-2 text-sm"
+                  type="text"
+                  placeholder="Descrição do serviço"
+                  value={descricao}
+                  onChange={(e) => setDescricao(e.target.value)}
+                  className="w-full border rounded-xl px-3 py-2 text-sm"
                   required
                 />
-                <input
-                  type="time"
-                  value={horario}
-                  onChange={(e) => setHorario(e.target.value)}
-                  className="border rounded-lg px-3 py-2 text-sm"
-                />
               </div>
-              <input
-                type="text"
-                placeholder="Descrição do serviço"
-                value={descricao}
-                onChange={(e) => setDescricao(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm"
-                required
-              />
-              <select
-                value={lojaId}
-                onChange={(e) => setLojaId(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm"
-                required
-              >
-                <option value="">Selecione a loja</option>
-                {lojas.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.nome} - {l.endereco}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={responsavel}
-                onChange={(e) => setResponsavel(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm"
-                required
-              >
-                <option value="">Selecione o funcionário</option>
-                {funcionarios.map((f) => (
-                  <option key={f.id} value={f.nome}>
-                    {f.nome} ({f.funcao})
-                  </option>
-                ))}
-              </select>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">Loja</label>
+                <select
+                  value={lojaId}
+                  onChange={(e) => setLojaId(e.target.value)}
+                  className="w-full border rounded-xl px-3 py-2 text-sm"
+                  required
+                >
+                  <option value="">Selecione a loja</option>
+                  {lojas.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.nome} - {l.endereco}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">Funcionário</label>
+                <select
+                  value={responsavel}
+                  onChange={(e) => setResponsavel(e.target.value)}
+                  className="w-full border rounded-xl px-3 py-2 text-sm"
+                  required
+                >
+                  <option value="">Selecione o funcionário</option>
+                  {funcionarios.map((f) => (
+                    <option key={f.id} value={f.nome}>
+                      {f.nome} ({f.funcao})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <button type="submit" className="w-full mt-4 bg-orange-500 text-white py-3 rounded-xl font-medium">
+            <button type="submit" className="w-full mt-4 bg-orange-500 text-white py-3 rounded-xl font-medium hover:bg-orange-600 transition">
               Agendar
             </button>
           </form>
@@ -165,45 +183,48 @@ export default function AgendaPage() {
 
         <div className="space-y-3">
           {agenda.length === 0 && (
-            <p className="text-center text-gray-400 py-8">Nenhum agendamento</p>
+            <div className="text-center py-12">
+              <div className="text-4xl mb-2">📅</div>
+              <p className="text-gray-400">Nenhum agendamento</p>
+            </div>
           )}
           {agenda.map((item) => (
-            <div key={item.id} className="bg-white rounded-2xl shadow-sm p-4">
+            <div key={item.id} className="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-orange-500">
               <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm text-gray-500">
-                    {new Date(item.data).toLocaleDateString('pt-BR')} {item.horario && `às ${item.horario}`}
+                <div className="flex-1">
+                  <p className="text-sm text-orange-500 font-medium">
+                    {new Date(item.data).toLocaleDateString('pt-BR')} {item.horario && `• ${item.horario}`}
                   </p>
-                  <h3 className="font-semibold">{item.descricao}</h3>
+                  <h3 className="font-semibold text-gray-800 mt-1">{item.descricao}</h3>
                   {item.lojas && (
-                    <p className="text-xs text-gray-400">{item.lojas.nome} - {item.lojas.endereco}</p>
+                    <p className="text-xs text-gray-400 mt-1">📍 {item.lojas.nome}</p>
                   )}
                   {isAdmin && item.responsavel && (
-                    <p className="text-xs text-orange-500 mt-1">👤 {item.responsavel}</p>
+                    <p className="text-xs text-gray-500 mt-1">👤 {item.responsavel}</p>
                   )}
                   {item.ordens_servico && (
                     <a 
                       href={`/ordens?os=${item.os_id}`}
-                      className="text-xs text-orange-500 mt-1 inline-block"
+                      className="text-xs text-orange-500 mt-2 inline-block"
                     >
-                      OS: {item.ordens_servico.numero} →
+                      Ver OS: {item.ordens_servico.numero} →
                     </a>
                   )}
                 </div>
-                <span className={`text-xs px-2 py-1 rounded-full ${
+                <span className={`text-xs px-3 py-1 rounded-full ${
                   item.status === 'concluido' 
                     ? 'bg-green-100 text-green-600' 
                     : 'bg-orange-100 text-orange-600'
                 }`}>
-                  {item.status === 'concluido' ? 'Concluído' : 'Pendente'}
+                  {item.status === 'concluido' ? '✓ Feito' : 'Pendente'}
                 </span>
               </div>
               {item.status !== 'concluido' && (
                 <button
                   onClick={() => marcarFeito(item.id)}
-                  className="mt-2 text-sm text-green-600"
+                  className="mt-3 text-sm text-green-600 font-medium"
                 >
-                  Marcar como feito
+                  ✓ Marcar como feito
                 </button>
               )}
             </div>
