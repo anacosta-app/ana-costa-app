@@ -84,4 +84,27 @@ export default function DashboardPage() {
           )}
           
           {role !== 'terceirizado' && (
-            <a href="/despesas" 
+            <a href="/despesas" className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition border-l-4 border-orange-500">
+              <div className="text-3xl mb-2">💰</div>
+              <h3 className="font-semibold text-gray-800">Despesas</h3>
+            </a>
+          )}
+          
+          {isAdmin && (
+            <a href="/pre-cadastro" className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition border-l-4 border-orange-500">
+              <div className="text-3xl mb-2">👥</div>
+              <h3 className="font-semibold text-gray-800">Pré-cadastro</h3>
+            </a>
+          )}
+          
+          {isAdmin && (
+            <a href="/cadastro" className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition border-l-4 border-orange-500">
+              <div className="text-3xl mb-2">➕</div>
+              <h3 className="font-semibold text-gray-800">Cadastro</h3>
+            </a>
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
