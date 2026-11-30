@@ -154,6 +154,104 @@ export default function OrdensPage() {
     }
   }
 
+  const gerarPDF = async (os: any) => {
+    const doc = new jsPDF()
+    
+    // Logo
+    try {
+      const logoImg = new Image()
+      logoImg.crossOrigin = 'anonymous'
+      logoImg.src = '/logo2.png'
+      await new Promise((resolve) => {
+        logoImg.onload = resolve
+        logoImg.onerror = resolve
+      })
+      doc.addImage(logoImg, 'PNG', 10, 10, 50, 25)
+    } catch (e) {
+      console.log('Logo não carregou')
+    }
+
+    // Cabeçalho
+    doc.setFontSize(18)
+    doc.setTextColor(255, 102, 0)
+    doc.text('ANA COSTA', 70, 20)
+    doc.setFontSize(10)
+    doc.setTextColor(100)
+    doc.text('Portas de Aço', 70, 28)
+    
+    doc.setDrawColor(255, 102, 0)
+    doc.setLineWidth(0.5)
+    doc.line(10, 40, 200, 40)
+
+    // Dados da OS
+    doc.setFontSize(14)
+    doc.setTextColor(0)
+    doc.text(`Ordem de Serviço: ${os.numero}`, 10, 50)
+    
+    doc.setFontSize(10)
+    doc.setTextColor(80)
+    doc.text(`Data: ${new Date(os.created_at).toLocaleDateString('pt-BR')}`, 10, 58)
+    doc.text(`Loja: ${os.lojas?.nome || ''}`, 10, 65)
+    doc.text(`Endereço: ${os.lojas?.endereco || ''}`, 10, 72)
+    
+    if (os.nome_gerente) {
+      doc.text(`Gerente: ${os.nome_gerente}`, 10, 79)
+    }
+
+    // Serviços
+    let y = 90
+    doc.setFontSize(12)
+    doc.setTextColor(0)
+    doc.text('Serviços:', 10, y)
+    y += 8
+
+    os.itens?.forEach((item: any, index: number) => {
+      doc.setFontSize(10)
+      doc.setTextColor(0)
+      doc.text(`${index + 1}. ${item.descricao || 'Serviço'}`, 15, y)
+      if (item.local) {
+        doc.setTextColor(100)
+        doc.text(`   Local: ${item.local}`, 15, y + 5)
+        y += 5
+      }
+      doc.setTextColor(item.feito ? 0 : 150)
+      doc.text(`   Status: ${item.feito ? 'Concluído' : 'Pendente'}`, 15, y + 5)
+      y += 12
+    })
+
+    // Observações
+    if (os.observacoes) {
+      y += 5
+      doc.setFontSize(12)
+      doc.setTextColor(0)
+      doc.text('Observações:', 10, y)
+      doc.setFontSize(10)
+      doc.setTextColor(80)
+      doc.text(os.observacoes, 10, y + 8)
+    }
+
+    // Assinatura
+    if (os.assinatura) {
+      y += 25
+      doc.setFontSize(10)
+      doc.setTextColor(0)
+      doc.text('Assinatura:', 10, y)
+      try {
+        doc.addImage(os.assinatura, 'PNG', 10, y + 5, 50, 25)
+      } catch (e) {
+        console.log('Assinatura não carregou')
+      }
+    }
+
+    // Rodapé
+    doc.setFontSize(8)
+    doc.setTextColor(150)
+    doc.text('Ana Costa Portas de Aço - (13) 99627-1683', 10, 285)
+    doc.text('Rua João Maria Horta, 30 - São Vicente/SP', 10, 290)
+
+    doc.save(`${os.numero}.pdf`)
+  }
+
   const uploadFotosItem = async (osId: string, itemIndex: number, fotos: string[]) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
@@ -218,16 +316,6 @@ export default function OrdensPage() {
       }
       await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id)
     }
-
-    await fetch('/api/enviar-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        numero: numero,
-        loja: nomeLojaFinal,
-        email: 'portasdeacoanacosta@gmail.com'
-      })
-    })
 
     setLojaId('')
     setBuscaLoja('')
@@ -450,22 +538,29 @@ export default function OrdensPage() {
               {ordens.map((os) => (
                 <div 
                   key={os.id} 
-                  className="bg-white rounded-2xl shadow-sm p-4 cursor-pointer"
-                  onClick={() => setOsAberta(os)}
+                  className="bg-white rounded-2xl shadow-sm p-4"
                 >
                   <div className="flex justify-between items-start">
-                    <div>
+                    <div onClick={() => setOsAberta(os)} className="cursor-pointer flex-1">
                       <h3 className="font-semibold">{os.numero}</h3>
                       <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
                       <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
                     </div>
-                    <span className={`text-xs px-2 py-1 rounded-full ${
-                      os.status === 'concluida' 
-                        ? 'bg-green-100 text-green-600' 
-                        : 'bg-orange-100 text-orange-600'
-                    }`}>
-                      {os.status === 'concluida' ? 'Concluída' : 'Em andamento'}
-                    </span>
+                    <div className="flex flex-col items-end gap-2">
+                      <span className={`text-xs px-2 py-1 rounded-full ${
+                        os.status === 'concluida' 
+                          ? 'bg-green-100 text-green-600' 
+                          : 'bg-orange-100 text-orange-600'
+                      }`}>
+                        {os.status === 'concluida' ? 'Concluída' : 'Em andamento'}
+                      </span>
+                      <button
+                        onClick={() => gerarPDF(os)}
+                        className="text-xs text-orange-500"
+                      >
+                        📄 PDF
+                      </button>
+                    </div>
                   </div>
                   <p className="text-xs text-gray-400 mt-2">
                     {contarFeitos(os)} de {os.itens?.length || 0} itens feitos
@@ -548,17 +643,17 @@ export default function OrdensPage() {
             </div>
 
             <div className="p-4 border-t flex gap-2">
-              <button className="flex-1 py-2 border border-red-300 text-red-500 rounded-xl text-sm">
-                Excluir
-              </button>
               <button 
                 onClick={() => setOsAberta(null)}
                 className="flex-1 py-2 border rounded-xl text-sm"
               >
                 Fechar
               </button>
-              <button className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">
-                Enviar e-mail
+              <button 
+                onClick={() => gerarPDF(osAberta)}
+                className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm"
+              >
+                Gerar PDF
               </button>
             </div>
           </div>
