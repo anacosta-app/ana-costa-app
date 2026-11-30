@@ -51,6 +51,11 @@ export default function DashboardPage() {
             <h3 className="font-semibold">Agenda</h3>
           </a>
           
+          <a href="/despesas" className="bg-white p-6 rounded-xl shadow hover:shadow-lg transition">
+            <div className="text-3xl mb-2">💰</div>
+            <h3 className="font-semibold">Despesas</h3>
+          </a>
+          
           <a href="/pre-cadastro" className="bg-white p-6 rounded-xl shadow hover:shadow-lg transition">
             <div className="text-3xl mb-2">👥</div>
             <h3 className="font-semibold">Pré-cadastro</h3>
