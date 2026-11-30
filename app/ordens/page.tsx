@@ -14,7 +14,11 @@ export default function OrdensPage() {
   const [cidadeLoja, setCidadeLoja] = useState('')
   const [fotos, setFotos] = useState<string[]>([])
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
+  const [nomeGerente, setNomeGerente] = useState('')
+  const [assinatura, setAssinatura] = useState<string | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [isDrawing, setIsDrawing] = useState(false)
 
   useEffect(() => {
     fetchOrdens()
@@ -69,6 +73,47 @@ export default function OrdensPage() {
     setFotos([...fotos, url])
   }
 
+  const startDrawing = (e: React.TouchEvent | React.MouseEvent) => {
+    setIsDrawing(true)
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')!
+    const rect = canvas.getBoundingClientRect()
+    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left
+    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+  }
+
+  const draw = (e: React.TouchEvent | React.MouseEvent) => {
+    if (!isDrawing) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')!
+    const rect = canvas.getBoundingClientRect()
+    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left
+    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top
+    ctx.lineTo(x, y)
+    ctx.stroke()
+  }
+
+  const stopDrawing = () => {
+    setIsDrawing(false)
+    const canvas = canvasRef.current
+    if (canvas) {
+      setAssinatura(canvas.toDataURL())
+    }
+  }
+
+  const clearAssinatura = () => {
+    const canvas = canvasRef.current
+    if (canvas) {
+      const ctx = canvas.getContext('2d')!
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      setAssinatura(null)
+    }
+  }
+
   const uploadFotos = async (osId: string) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
@@ -102,7 +147,9 @@ export default function OrdensPage() {
     const { data: osData } = await supabase.from('ordens_servico').insert({ 
       loja_id: selectedLojaId, 
       numero: numero,
-      observacoes: observacoes 
+      observacoes: observacoes,
+      nome_gerente: nomeGerente,
+      assinatura: assinatura
     }).select().single()
 
     if (osData && fotos.length > 0) {
@@ -117,6 +164,9 @@ export default function OrdensPage() {
     setEnderecoLoja('')
     setCidadeLoja('')
     setFotos([])
+    setNomeGerente('')
+    setAssinatura(null)
+    clearAssinatura()
     fetchOrdens()
   }
 
@@ -222,6 +272,41 @@ export default function OrdensPage() {
                 </div>
               )}
             </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Nome do Gerente</label>
+              <input
+                type="text"
+                placeholder="Nome completo"
+                value={nomeGerente}
+                onChange={(e) => setNomeGerente(e.target.value)}
+                className="w-full border rounded-lg px-4 py-2"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Assinatura</label>
+              <canvas
+                ref={canvasRef}
+                width={300}
+                height={150}
+                className="border rounded-lg bg-white touch-none"
+                onMouseDown={startDrawing}
+                onMouseMove={draw}
+                onMouseUp={stopDrawing}
+                onMouseLeave={stopDrawing}
+                onTouchStart={startDrawing}
+                onTouchMove={draw}
+                onTouchEnd={stopDrawing}
+              />
+              <button
+                type="button"
+                onClick={clearAssinatura}
+                className="mt-2 text-sm text-gray-500 underline"
+              >
+                Limpar
+              </button>
+            </div>
           </div>
           <button type="submit" className="mt-4 bg-orange-500 text-white px-6 py-2 rounded-lg">
             Criar OS
@@ -237,6 +322,9 @@ export default function OrdensPage() {
                   <p className="text-sm text-gray-600">{os.lojas?.nome}</p>
                   <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
                   <p className="text-sm text-gray-500 mt-1">{os.observacoes}</p>
+                  {os.nome_gerente && (
+                    <p className="text-sm text-gray-600 mt-1">Gerente: {os.nome_gerente}</p>
+                  )}
                 </div>
                 <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded">
                   {os.status}
