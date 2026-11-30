@@ -4,6 +4,11 @@ import { useEffect, useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import jsPDF from 'jspdf'
 
+interface ItemServico {
+  descricao: string
+  fotos: string[]
+}
+
 export default function OrdensPage() {
   const [ordens, setOrdens] = useState<any[]>([])
   const [lojas, setLojas] = useState<any[]>([])
@@ -13,13 +18,11 @@ export default function OrdensPage() {
   const [nomeLoja, setNomeLoja] = useState('')
   const [enderecoLoja, setEnderecoLoja] = useState('')
   const [cidadeLoja, setCidadeLoja] = useState('')
-  const [fotos, setFotos] = useState<string[]>([])
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
   const [nomeGerente, setNomeGerente] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
-  const [servicos, setServicos] = useState<string[]>([''])
+  const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', fotos: [] }])
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
 
   useEffect(() => {
@@ -40,19 +43,19 @@ export default function OrdensPage() {
     setOrdens(data || [])
   }
 
-  const addServico = () => {
-    setServicos([...servicos, ''])
+  const addItem = () => {
+    setItens([...itens, { descricao: '', fotos: [] }])
   }
 
-  const updateServico = (index: number, value: string) => {
-    const novos = [...servicos]
-    novos[index] = value
-    setServicos(novos)
+  const updateDescricao = (index: number, value: string) => {
+    const novos = [...itens]
+    novos[index].descricao = value
+    setItens(novos)
   }
 
-  const removeServico = (index: number) => {
-    if (servicos.length > 1) {
-      setServicos(servicos.filter((_, i) => i !== index))
+  const removeItem = (index: number) => {
+    if (itens.length > 1) {
+      setItens(itens.filter((_, i) => i !== index))
     }
   }
 
@@ -82,13 +85,15 @@ export default function OrdensPage() {
     })
   }
 
-  const handleFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFoto = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     
     const watermarked = await addWatermark(file)
     const url = URL.createObjectURL(watermarked)
-    setFotos([...fotos, url])
+    const novos = [...itens]
+    novos[index].fotos = [...novos[index].fotos, url]
+    setItens(novos)
   }
 
   const startDrawing = (e: React.TouchEvent | React.MouseEvent) => {
@@ -132,12 +137,12 @@ export default function OrdensPage() {
     }
   }
 
-  const uploadFotos = async (osId: string) => {
+  const uploadFotosItem = async (osId: string, itemIndex: number, fotos: string[]) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
       const response = await fetch(fotos[i])
       const blob = await response.blob()
-      const fileName = `${osId}/${Date.now()}-${i}.jpg`
+      const fileName = `${osId}/item${itemIndex}-${Date.now()}-${i}.jpg`
       const { data } = await supabase.storage.from('fotos-os').upload(fileName, blob)
       if (data) {
         const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
@@ -199,19 +204,39 @@ export default function OrdensPage() {
     doc.setFont('helvetica', 'normal')
     doc.text(os.lojas?.cidade || '', 50, y)
     
-    if (os.servicos && os.servicos.length > 0) {
-      y += 12
-      doc.setFont('helvetica', 'bold')
-      doc.text('Serviços:', 20, y)
-      doc.setFont('helvetica', 'normal')
-      os.servicos.forEach((s: string, i: number) => {
-        y += 6
-        doc.text(`${i + 1}. ${s}`, 25, y)
-      })
+    if (os.itens && os.itens.length > 0) {
+      for (let i = 0; i < os.itens.length; i++) {
+        const item = os.itens[i]
+        y += 15
+        doc.setFont('helvetica', 'bold')
+        doc.text(`Serviço ${i + 1}: ${item.descricao}`, 20, y)
+        
+        if (item.fotos && item.fotos.length > 0) {
+          y += 5
+          for (let j = 0; j < item.fotos.length; j++) {
+            if (y > 250) {
+              doc.addPage()
+              y = 20
+            }
+            try {
+              const img = await fetch(item.fotos[j]).then(r => r.blob())
+              const reader = new FileReader()
+              const base64 = await new Promise<string>((resolve) => {
+                reader.onloadend = () => resolve(reader.result as string)
+                reader.readAsDataURL(img)
+              })
+              doc.addImage(base64, 'JPEG', 25, y, 60, 45)
+              y += 50
+            } catch (e) {
+              console.error('Erro ao carregar foto', e)
+            }
+          }
+        }
+      }
     }
     
     if (os.observacoes) {
-      y += 12
+      y += 10
       doc.setFont('helvetica', 'bold')
       doc.text('Observações:', 20, y)
       doc.setFont('helvetica', 'normal')
@@ -236,32 +261,6 @@ export default function OrdensPage() {
       y += 5
       doc.addImage(os.assinatura, 'PNG', 20, y, 50, 25)
       y += 30
-    }
-    
-    if (os.fotos && os.fotos.length > 0) {
-      y += 10
-      doc.setFont('helvetica', 'bold')
-      doc.text('Fotos:', 20, y)
-      y += 5
-      
-      for (let i = 0; i < os.fotos.length; i++) {
-        if (y > 250) {
-          doc.addPage()
-          y = 20
-        }
-        try {
-          const img = await fetch(os.fotos[i]).then(r => r.blob())
-          const reader = new FileReader()
-          const base64 = await new Promise<string>((resolve) => {
-            reader.onloadend = () => resolve(reader.result as string)
-            reader.readAsDataURL(img)
-          })
-          doc.addImage(base64, 'JPEG', 20, y, 80, 60)
-          y += 65
-        } catch (e) {
-          console.error('Erro ao carregar foto', e)
-        }
-      }
     }
     
     doc.setFillColor(0, 0, 0)
@@ -293,7 +292,6 @@ export default function OrdensPage() {
     }
 
     const numero = 'OS-' + Date.now().toString().slice(-6)
-    const servicosFiltrados = servicos.filter(s => s.trim() !== '')
     
     const { data: osData } = await supabase.from('ordens_servico').insert({ 
       loja_id: selectedLojaId, 
@@ -301,12 +299,22 @@ export default function OrdensPage() {
       observacoes: observacoes,
       nome_gerente: nomeGerente,
       assinatura: assinatura,
-      servicos: servicosFiltrados
+      itens: []
     }).select().single()
 
-    if (osData && fotos.length > 0) {
-      const urls = await uploadFotos(osData.id)
-      await supabase.from('ordens_servico').update({ fotos: urls }).eq('id', osData.id)
+    if (osData) {
+      const itensComFotos = []
+      for (let i = 0; i < itens.length; i++) {
+        const item = itens[i]
+        if (item.descricao.trim() || item.fotos.length > 0) {
+          const urls = await uploadFotosItem(osData.id, i, item.fotos)
+          itensComFotos.push({
+            descricao: item.descricao,
+            fotos: urls
+          })
+        }
+      }
+      await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id)
     }
 
     await fetch('/api/enviar-email', {
@@ -325,12 +333,16 @@ export default function OrdensPage() {
     setNomeLoja('')
     setEnderecoLoja('')
     setCidadeLoja('')
-    setFotos([])
     setNomeGerente('')
     setAssinatura(null)
-    setServicos([''])
+    setItens([{ descricao: '', fotos: [] }])
     clearAssinatura()
     fetchOrdens()
+  }
+
+  const temFotos = (os: any) => {
+    if (!os.itens) return false
+    return os.itens.some((item: any) => item.fotos && item.fotos.length > 0)
   }
 
   return (
@@ -398,29 +410,51 @@ export default function OrdensPage() {
 
             <div>
               <label className="block text-sm font-medium mb-2">Serviços</label>
-              {servicos.map((servico, index) => (
-                <div key={index} className="flex gap-2 mb-2">
+              {itens.map((item, index) => (
+                <div key={index} className="mb-4 p-4 border rounded-lg">
+                  <div className="flex gap-2 mb-2">
+                    <input
+                      type="text"
+                      placeholder={`Descrição do serviço ${index + 1}`}
+                      value={item.descricao}
+                      onChange={(e) => updateDescricao(index, e.target.value)}
+                      className="flex-1 border rounded-lg px-4 py-2"
+                    />
+                    {itens.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeItem(index)}
+                        className="text-red-500 px-2"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
                   <input
-                    type="text"
-                    placeholder={`Serviço ${index + 1}`}
-                    value={servico}
-                    onChange={(e) => updateServico(index, e.target.value)}
-                    className="flex-1 border rounded-lg px-4 py-2"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={(e) => handleFoto(index, e)}
+                    className="text-sm"
                   />
-                  {servicos.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeServico(index)}
-                      className="text-red-500 px-2"
-                    >
-                      ×
-                    </button>
+                  {item.fotos.length > 0 && (
+                    <div className="mt-2 flex gap-2 flex-wrap">
+                      {item.fotos.map((url, i) => (
+                        <img 
+                          key={i} 
+                          src={url} 
+                          alt={`Foto ${i+1}`} 
+                          className="w-16 h-16 object-cover rounded cursor-pointer"
+                          onClick={() => setFotoAmpliada(url)}
+                        />
+                      ))}
+                    </div>
                   )}
                 </div>
               ))}
               <button
                 type="button"
-                onClick={addServico}
+                onClick={addItem}
                 className="text-sm text-orange-500"
               >
                 + Adicionar serviço
@@ -434,38 +468,6 @@ export default function OrdensPage() {
               className="w-full border rounded-lg px-4 py-2"
               rows={3}
             />
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Fotos</label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFoto}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="bg-orange-500 text-white px-4 py-2 rounded-lg"
-              >
-                Tirar Foto
-              </button>
-              {fotos.length > 0 && (
-                <div className="mt-3 flex gap-2 flex-wrap">
-                  {fotos.map((url, i) => (
-                    <img 
-                      key={i} 
-                      src={url} 
-                      alt={`Foto ${i+1}`} 
-                      className="w-20 h-20 object-cover rounded cursor-pointer"
-                      onClick={() => setFotoAmpliada(url)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
 
             <div>
               <label className="block text-sm font-medium mb-2">Nome do Gerente</label>
@@ -515,12 +517,15 @@ export default function OrdensPage() {
                   <h3 className="font-semibold">{os.numero}</h3>
                   <p className="text-sm text-gray-600">{os.lojas?.nome}</p>
                   <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
-                  {os.servicos && os.servicos.length > 0 && (
-                    <p className="text-sm text-gray-500 mt-1">
-                      Serviços: {os.servicos.join(', ')}
-                    </p>
+                  {os.itens && os.itens.length > 0 && (
+                    <div className="mt-2">
+                      {os.itens.map((item: any, i: number) => (
+                        <p key={i} className="text-sm text-gray-500">
+                          {i + 1}. {item.descricao} ({item.fotos?.length || 0} fotos)
+                        </p>
+                      ))}
+                    </div>
                   )}
-                  <p className="text-sm text-gray-500 mt-1">{os.observacoes}</p>
                   {os.nome_gerente && (
                     <p className="text-sm text-gray-600 mt-1">Gerente: {os.nome_gerente}</p>
                   )}
@@ -533,7 +538,7 @@ export default function OrdensPage() {
                   }`}>
                     {os.status}
                   </span>
-                  {os.status !== 'concluida' && os.fotos && os.fotos.length > 0 && (
+                  {os.status !== 'concluida' && temFotos(os) && (
                     <button
                       onClick={() => marcarConcluida(os.id)}
                       className="text-xs bg-green-500 text-white px-2 py-1 rounded"
