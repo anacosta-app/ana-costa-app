@@ -7,6 +7,7 @@ import jsPDF from 'jspdf'
 interface ItemServico {
   descricao: string
   fotos: string[]
+  feito: boolean
 }
 
 export default function OrdensPage() {
@@ -21,7 +22,7 @@ export default function OrdensPage() {
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
   const [nomeGerente, setNomeGerente] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
-  const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', fotos: [] }])
+  const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', fotos: [], feito: false }])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
 
@@ -44,12 +45,18 @@ export default function OrdensPage() {
   }
 
   const addItem = () => {
-    setItens([...itens, { descricao: '', fotos: [] }])
+    setItens([...itens, { descricao: '', fotos: [], feito: false }])
   }
 
   const updateDescricao = (index: number, value: string) => {
     const novos = [...itens]
     novos[index].descricao = value
+    setItens(novos)
+  }
+
+  const toggleFeito = (index: number) => {
+    const novos = [...itens]
+    novos[index].feito = !novos[index].feito
     setItens(novos)
   }
 
@@ -101,6 +108,8 @@ export default function OrdensPage() {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')!
+    ctx.strokeStyle = '#000'
+    ctx.lineWidth = 2
     const rect = canvas.getBoundingClientRect()
     const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left
     const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top
@@ -140,21 +149,20 @@ export default function OrdensPage() {
   const uploadFotosItem = async (osId: string, itemIndex: number, fotos: string[]) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
-      const response = await fetch(fotos[i])
-      const blob = await response.blob()
-      const fileName = `${osId}/item${itemIndex}-${Date.now()}-${i}.jpg`
-      const { data } = await supabase.storage.from('fotos-os').upload(fileName, blob)
-      if (data) {
-        const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
-        urls.push(urlData.publicUrl)
+      try {
+        const response = await fetch(fotos[i])
+        const blob = await response.blob()
+        const fileName = `${osId}/item${itemIndex}-${Date.now()}-${i}.jpg`
+        const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob)
+        if (data) {
+          const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
+          urls.push(urlData.publicUrl)
+        }
+      } catch (e) {
+        console.error('Erro upload', e)
       }
     }
     return urls
-  }
-
-  const marcarConcluida = async (osId: string) => {
-    await supabase.from('ordens_servico').update({ status: 'concluida' }).eq('id', osId)
-    fetchOrdens()
   }
 
   const gerarPDF = async (os: any) => {
@@ -209,7 +217,8 @@ export default function OrdensPage() {
         const item = os.itens[i]
         y += 15
         doc.setFont('helvetica', 'bold')
-        doc.text(`Serviço ${i + 1}: ${item.descricao}`, 20, y)
+        const status = item.feito ? '[X]' : '[ ]'
+        doc.text(`${status} Serviço ${i + 1}: ${item.descricao}`, 20, y)
         
         if (item.fotos && item.fotos.length > 0) {
           y += 5
@@ -310,7 +319,8 @@ export default function OrdensPage() {
           const urls = await uploadFotosItem(osData.id, i, item.fotos)
           itensComFotos.push({
             descricao: item.descricao,
-            fotos: urls
+            fotos: urls,
+            feito: item.feito
           })
         }
       }
@@ -335,14 +345,9 @@ export default function OrdensPage() {
     setCidadeLoja('')
     setNomeGerente('')
     setAssinatura(null)
-    setItens([{ descricao: '', fotos: [] }])
+    setItens([{ descricao: '', fotos: [], feito: false }])
     clearAssinatura()
     fetchOrdens()
-  }
-
-  const temFotos = (os: any) => {
-    if (!os.itens) return false
-    return os.itens.some((item: any) => item.fotos && item.fotos.length > 0)
   }
 
   return (
@@ -412,7 +417,14 @@ export default function OrdensPage() {
               <label className="block text-sm font-medium mb-2">Serviços</label>
               {itens.map((item, index) => (
                 <div key={index} className="mb-4 p-4 border rounded-lg">
-                  <div className="flex gap-2 mb-2">
+                  <div className="flex gap-2 mb-2 items-center">
+                    <input
+                      type="checkbox"
+                      checked={item.feito}
+                      onChange={() => toggleFeito(index)}
+                      disabled={item.fotos.length === 0}
+                      className="w-5 h-5"
+                    />
                     <input
                       type="text"
                       placeholder={`Descrição do serviço ${index + 1}`}
@@ -430,13 +442,16 @@ export default function OrdensPage() {
                       </button>
                     )}
                   </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={(e) => handleFoto(index, e)}
-                    className="text-sm"
-                  />
+                  <label className="bg-orange-500 text-white px-3 py-2 rounded-lg text-sm cursor-pointer inline-block">
+                    Tirar Foto
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => handleFoto(index, e)}
+                      className="hidden"
+                    />
+                  </label>
                   {item.fotos.length > 0 && (
                     <div className="mt-2 flex gap-2 flex-wrap">
                       {item.fotos.map((url, i) => (
@@ -449,6 +464,9 @@ export default function OrdensPage() {
                         />
                       ))}
                     </div>
+                  )}
+                  {item.fotos.length === 0 && (
+                    <p className="text-xs text-gray-400 mt-1">Tire uma foto para marcar como feito</p>
                   )}
                 </div>
               ))}
@@ -481,12 +499,12 @@ export default function OrdensPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Assinatura</label>
+              <label className="block text-sm font-medium mb-2">Assinatura do Gerente</label>
               <canvas
                 ref={canvasRef}
                 width={300}
                 height={150}
-                className="border rounded-lg bg-white touch-none"
+                className="border-2 border-gray-300 rounded-lg bg-white touch-none"
                 onMouseDown={startDrawing}
                 onMouseMove={draw}
                 onMouseUp={stopDrawing}
@@ -500,7 +518,7 @@ export default function OrdensPage() {
                 onClick={clearAssinatura}
                 className="mt-2 text-sm text-gray-500 underline"
               >
-                Limpar
+                Limpar assinatura
               </button>
             </div>
           </div>
@@ -521,7 +539,7 @@ export default function OrdensPage() {
                     <div className="mt-2">
                       {os.itens.map((item: any, i: number) => (
                         <p key={i} className="text-sm text-gray-500">
-                          {i + 1}. {item.descricao} ({item.fotos?.length || 0} fotos)
+                          {item.feito ? '✓' : '○'} {i + 1}. {item.descricao} ({item.fotos?.length || 0} fotos)
                         </p>
                       ))}
                     </div>
@@ -538,14 +556,6 @@ export default function OrdensPage() {
                   }`}>
                     {os.status}
                   </span>
-                  {os.status !== 'concluida' && temFotos(os) && (
-                    <button
-                      onClick={() => marcarConcluida(os.id)}
-                      className="text-xs bg-green-500 text-white px-2 py-1 rounded"
-                    >
-                      Concluir
-                    </button>
-                  )}
                   <button
                     onClick={() => gerarPDF(os)}
                     className="text-xs bg-black text-white px-2 py-1 rounded"
