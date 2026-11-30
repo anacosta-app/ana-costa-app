@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 const opcoesPermissao = [
   { id: 'ordens', label: 'Ordens de Serviço' },
   { id: 'agenda', label: 'Agenda' },
+  { id: 'socorro', label: 'Socorro' },
   { id: 'despesas', label: 'Despesas' },
   { id: 'lojas', label: 'Lojas' },
   { id: 'historico', label: 'Histórico' },
