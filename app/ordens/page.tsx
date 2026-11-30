@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import jsPDF from 'jspdf'
 
 export default function OrdensPage() {
   const [ordens, setOrdens] = useState<any[]>([])
@@ -33,7 +34,7 @@ export default function OrdensPage() {
   const fetchOrdens = async () => {
     const { data } = await supabase
       .from('ordens_servico')
-      .select('*, lojas(nome, endereco)')
+      .select('*, lojas(nome, endereco, cidade)')
       .order('created_at', { ascending: false })
     setOrdens(data || [])
   }
@@ -127,6 +128,40 @@ export default function OrdensPage() {
       }
     }
     return urls
+  }
+
+  const gerarPDF = (os: any) => {
+    const doc = new jsPDF()
+    const data = new Date().toLocaleDateString('pt-BR')
+    
+    doc.setFontSize(18)
+    doc.text('Ana Costa Portas de Aço', 105, 20, { align: 'center' })
+    doc.setFontSize(12)
+    doc.text('Relatório de Ordem de Serviço', 105, 30, { align: 'center' })
+    
+    doc.setFontSize(10)
+    doc.text(`Número: ${os.numero}`, 20, 45)
+    doc.text(`Data: ${data}`, 20, 52)
+    doc.text(`Loja: ${os.lojas?.nome || ''}`, 20, 59)
+    doc.text(`Endereço: ${os.lojas?.endereco || ''}`, 20, 66)
+    doc.text(`Cidade: ${os.lojas?.cidade || ''}`, 20, 73)
+    
+    if (os.observacoes) {
+      doc.text(`Observações: ${os.observacoes}`, 20, 85)
+    }
+    
+    if (os.nome_gerente) {
+      doc.text(`Gerente: ${os.nome_gerente}`, 20, 100)
+    }
+    
+    if (os.assinatura) {
+      doc.addImage(os.assinatura, 'PNG', 20, 110, 60, 30)
+    }
+    
+    doc.text('Rua João Maria Horta, 30 - São Vicente/SP', 105, 280, { align: 'center' })
+    doc.text('Tel: (13) 99627-1683 | portasdeacoanacosta@gmail.com', 105, 287, { align: 'center' })
+    
+    doc.save(`${os.numero}.pdf`)
   }
 
   const addOrdem = async (e: React.FormEvent) => {
@@ -326,9 +361,17 @@ export default function OrdensPage() {
                     <p className="text-sm text-gray-600 mt-1">Gerente: {os.nome_gerente}</p>
                   )}
                 </div>
-                <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded">
-                  {os.status}
-                </span>
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded text-center">
+                    {os.status}
+                  </span>
+                  <button
+                    onClick={() => gerarPDF(os)}
+                    className="text-xs bg-black text-white px-2 py-1 rounded"
+                  >
+                    PDF
+                  </button>
+                </div>
               </div>
             </div>
           ))}
