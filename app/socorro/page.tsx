@@ -7,10 +7,12 @@ export default function SocorroPage() {
   const [socorros, setSocorros] = useState<any[]>([])
   const [lojas, setLojas] = useState<any[]>([])
   const [lojaId, setLojaId] = useState('')
+  const [buscaLoja, setBuscaLoja] = useState('')
   const [descricao, setDescricao] = useState('')
   const [fotos, setFotos] = useState<string[]>([])
-  const [nomeCliente, setNomeCliente] = useState('')
+  const [nomeGerente, setNomeGerente] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
+  const [observacoes, setObservacoes] = useState('')
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
@@ -23,15 +25,20 @@ export default function SocorroPage() {
   const fetchSocorros = async () => {
     const { data } = await supabase
       .from('socorro')
-      .select('*, lojas(nome, endereco)')
+      .select('*, lojas(nome, endereco, cidade)')
       .order('created_at', { ascending: false })
     setSocorros(data || [])
   }
 
   const fetchLojas = async () => {
-    const { data } = await supabase.from('lojas').select('id, nome, endereco').order('nome')
+    const { data } = await supabase.from('lojas').select('id, nome, endereco, cidade').order('nome')
     setLojas(data || [])
   }
+
+  const lojasFiltradas = lojas.filter(l => 
+    l.nome.toLowerCase().includes(buscaLoja.toLowerCase()) ||
+    l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
+  )
 
   const addWatermark = (file: File): Promise<Blob> => {
     return new Promise((resolve) => {
@@ -138,13 +145,15 @@ export default function SocorroPage() {
     e.preventDefault()
     
     const numero = 'SOC-' + Date.now().toString().slice(-6)
+    const agora = new Date()
     
     const { data: socorroData } = await supabase.from('socorro').insert({
       numero,
       loja_id: lojaId,
       descricao,
-      nome_cliente: nomeCliente,
+      nome_gerente: nomeGerente,
       assinatura,
+      observacoes,
       fotos: []
     }).select().single()
 
@@ -154,10 +163,12 @@ export default function SocorroPage() {
     }
 
     setLojaId('')
+    setBuscaLoja('')
     setDescricao('')
     setFotos([])
-    setNomeCliente('')
+    setNomeGerente('')
     setAssinatura(null)
+    setObservacoes('')
     clearAssinatura()
     fetchSocorros()
   }
@@ -185,39 +196,55 @@ export default function SocorroPage() {
           <h2 className="font-semibold mb-4 text-gray-800">🚨 Novo Socorro</h2>
           
           <div className="space-y-3">
-            <select
-              value={lojaId}
-              onChange={(e) => setLojaId(e.target.value)}
-              className="w-full border rounded-xl px-3 py-2 text-sm"
-              required
-            >
-              <option value="">Selecione a loja</option>
-              {lojas.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.nome} - {l.endereco}
-                </option>
-              ))}
-            </select>
-
-            <textarea
-              placeholder="Descrição do problema"
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              className="w-full border rounded-xl px-3 py-2 text-sm"
-              rows={3}
-              required
-            />
-
-            <label className="bg-red-500 text-white px-4 py-2 rounded-xl text-sm cursor-pointer inline-block">
-              📷 Tirar Foto
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">Loja</label>
               <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFoto}
-                className="hidden"
+                type="text"
+                placeholder="Pesquisar loja..."
+                value={buscaLoja}
+                onChange={(e) => setBuscaLoja(e.target.value)}
+                className="w-full border rounded-xl px-3 py-2 text-sm mb-2"
               />
-            </label>
+              <select
+                value={lojaId}
+                onChange={(e) => setLojaId(e.target.value)}
+                className="w-full border rounded-xl px-3 py-2 text-sm"
+                required
+              >
+                <option value="">Selecione a loja ({lojasFiltradas.length})</option>
+                {lojasFiltradas.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.nome} - {l.endereco}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">Descrição do problema</label>
+              <textarea
+                placeholder="Descreva o problema..."
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                className="w-full border rounded-xl px-3 py-2 text-sm"
+                rows={3}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">Fotos</label>
+              <label className="bg-red-500 text-white px-4 py-2 rounded-xl text-sm cursor-pointer inline-block">
+                📷 Tirar Foto
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFoto}
+                  className="hidden"
+                />
+              </label>
+            </div>
 
             {fotos.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
@@ -241,16 +268,30 @@ export default function SocorroPage() {
               </div>
             )}
 
-            <input
-              type="text"
-              placeholder="Nome do cliente/responsável"
-              value={nomeCliente}
-              onChange={(e) => setNomeCliente(e.target.value)}
-              className="w-full border rounded-xl px-3 py-2 text-sm"
-            />
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">Observações</label>
+              <textarea
+                placeholder="Observações adicionais..."
+                value={observacoes}
+                onChange={(e) => setObservacoes(e.target.value)}
+                className="w-full border rounded-xl px-3 py-2 text-sm"
+                rows={2}
+              />
+            </div>
 
             <div>
-              <p className="text-sm mb-1">Assinatura do cliente</p>
+              <label className="text-xs text-gray-500 mb-1 block">Nome do gerente/responsável</label>
+              <input
+                type="text"
+                placeholder="Nome do gerente"
+                value={nomeGerente}
+                onChange={(e) => setNomeGerente(e.target.value)}
+                className="w-full border rounded-xl px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">Assinatura do gerente</label>
               <canvas
                 ref={canvasRef}
                 width={280}
@@ -265,7 +306,7 @@ export default function SocorroPage() {
                 onTouchEnd={stopDrawing}
               />
               <button type="button" onClick={clearAssinatura} className="text-xs text-gray-400 mt-1">
-                Limpar
+                Limpar assinatura
               </button>
             </div>
           </div>
@@ -283,11 +324,15 @@ export default function SocorroPage() {
                   <p className="text-sm text-red-500 font-medium">{soc.numero}</p>
                   <h3 className="font-semibold text-gray-800">{soc.lojas?.nome}</h3>
                   <p className="text-xs text-gray-400">{soc.lojas?.endereco}</p>
+                  <p className="text-xs text-gray-400">{soc.lojas?.cidade}</p>
                   <p className="text-sm text-gray-600 mt-2">{soc.descricao}</p>
-                  {soc.nome_cliente && (
-                    <p className="text-xs text-gray-500 mt-1">Cliente: {soc.nome_cliente}</p>
+                  {soc.observacoes && (
+                    <p className="text-xs text-gray-500 mt-1">Obs: {soc.observacoes}</p>
                   )}
-                  <p className="text-xs text-gray-400 mt-1">
+                  {soc.nome_gerente && (
+                    <p className="text-xs text-gray-500 mt-1">Gerente: {soc.nome_gerente}</p>
+                  )}
+                  <p className="text-xs text-gray-400 mt-2">
                     {new Date(soc.created_at).toLocaleString('pt-BR')}
                   </p>
                 </div>
@@ -311,6 +356,13 @@ export default function SocorroPage() {
                       onClick={() => setFotoAmpliada(url)}
                     />
                   ))}
+                </div>
+              )}
+
+              {soc.assinatura && (
+                <div className="mt-3">
+                  <p className="text-xs text-gray-400">Assinatura:</p>
+                  <img src={soc.assinatura} alt="Assinatura" className="h-12 border rounded" />
                 </div>
               )}
 
