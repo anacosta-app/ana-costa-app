@@ -12,6 +12,7 @@ export default function OrdensPage() {
   const [nomeLoja, setNomeLoja] = useState('')
   const [enderecoLoja, setEnderecoLoja] = useState('')
   const [cidadeLoja, setCidadeLoja] = useState('')
+  const [fotos, setFotos] = useState<File[]>([])
 
   useEffect(() => {
     fetchOrdens()
@@ -31,6 +32,19 @@ export default function OrdensPage() {
     setOrdens(data || [])
   }
 
+  const uploadFotos = async (osId: string) => {
+    const urls: string[] = []
+    for (const foto of fotos) {
+      const fileName = `${osId}/${Date.now()}-${foto.name}`
+      const { data } = await supabase.storage.from('fotos-os').upload(fileName, foto)
+      if (data) {
+        const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
+        urls.push(urlData.publicUrl)
+      }
+    }
+    return urls
+  }
+
   const addOrdem = async (e: React.FormEvent) => {
     e.preventDefault()
     let selectedLojaId = lojaId
@@ -46,17 +60,24 @@ export default function OrdensPage() {
     }
 
     const numero = 'OS-' + Date.now().toString().slice(-6)
-    await supabase.from('ordens_servico').insert({ 
+    const { data: osData } = await supabase.from('ordens_servico').insert({ 
       loja_id: selectedLojaId, 
       numero: numero,
       observacoes: observacoes 
-    })
+    }).select().single()
+
+    if (osData && fotos.length > 0) {
+      const urls = await uploadFotos(osData.id)
+      await supabase.from('ordens_servico').update({ fotos: urls }).eq('id', osData.id)
+    }
+
     setLojaId('')
     setObservacoes('')
     setNovaLoja(false)
     setNomeLoja('')
     setEnderecoLoja('')
     setCidadeLoja('')
+    setFotos([])
     fetchOrdens()
   }
 
@@ -130,6 +151,20 @@ export default function OrdensPage() {
               className="w-full border rounded-lg px-4 py-2"
               rows={3}
             />
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Fotos</label>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) => setFotos(Array.from(e.target.files || []))}
+                className="w-full border rounded-lg px-4 py-2"
+              />
+              {fotos.length > 0 && (
+                <p className="text-sm text-gray-500 mt-1">{fotos.length} foto(s) selecionada(s)</p>
+              )}
+            </div>
           </div>
           <button type="submit" className="mt-4 bg-orange-500 text-white px-6 py-2 rounded-lg">
             Criar OS
