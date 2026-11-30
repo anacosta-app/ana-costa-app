@@ -24,6 +24,13 @@ export default function PreCadastroPage() {
     fetchLista()
   }
 
+  const excluir = async (id: string) => {
+    if (confirm('Excluir este cadastro?')) {
+      await supabase.from('pre_cadastro').delete().eq('id', id)
+      fetchLista()
+    }
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-black text-white px-6 py-4">
@@ -64,11 +71,19 @@ export default function PreCadastroPage() {
         <div className="bg-white rounded-xl shadow">
           <h2 className="font-semibold p-4 border-b">Lista de nomes</h2>
           {lista.map((item) => (
-            <div key={item.id} className="p-4 border-b flex justify-between">
-              <span>{item.nome}</span>
-              <span className={`text-sm ${item.usado ? 'text-green-500' : 'text-gray-400'}`}>
-                {item.funcao} {item.usado ? '(cadastrado)' : ''}
-              </span>
+            <div key={item.id} className="p-4 border-b flex justify-between items-center">
+              <div>
+                <span>{item.nome}</span>
+                <span className={`ml-2 text-sm ${item.usado ? 'text-green-500' : 'text-gray-400'}`}>
+                  {item.funcao} {item.usado ? '(cadastrado)' : ''}
+                </span>
+              </div>
+              <button
+                onClick={() => excluir(item.id)}
+                className="text-red-500 text-sm"
+              >
+                Excluir
+              </button>
             </div>
           ))}
         </div>
