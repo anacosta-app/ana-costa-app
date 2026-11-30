@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 
 export default function OrdensPage() {
@@ -12,7 +12,8 @@ export default function OrdensPage() {
   const [nomeLoja, setNomeLoja] = useState('')
   const [enderecoLoja, setEnderecoLoja] = useState('')
   const [cidadeLoja, setCidadeLoja] = useState('')
-  const [fotos, setFotos] = useState<File[]>([])
+  const [fotos, setFotos] = useState<string[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     fetchOrdens()
@@ -32,11 +33,48 @@ export default function OrdensPage() {
     setOrdens(data || [])
   }
 
+  const addWatermark = (file: File): Promise<Blob> => {
+    return new Promise((resolve) => {
+      const img = new Image()
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      
+      img.onload = () => {
+        canvas.width = img.width
+        canvas.height = img.height
+        ctx.drawImage(img, 0, 0)
+        
+        const now = new Date()
+        const dataHora = now.toLocaleString('pt-BR')
+        
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
+        ctx.fillRect(10, img.height - 50, 280, 40)
+        ctx.fillStyle = 'white'
+        ctx.font = 'bold 20px Arial'
+        ctx.fillText(dataHora, 20, img.height - 25)
+        
+        canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.9)
+      }
+      img.src = URL.createObjectURL(file)
+    })
+  }
+
+  const handleFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    
+    const watermarked = await addWatermark(file)
+    const url = URL.createObjectURL(watermarked)
+    setFotos([...fotos, url])
+  }
+
   const uploadFotos = async (osId: string) => {
     const urls: string[] = []
-    for (const foto of fotos) {
-      const fileName = `${osId}/${Date.now()}-${foto.name}`
-      const { data } = await supabase.storage.from('fotos-os').upload(fileName, foto)
+    for (let i = 0; i < fotos.length; i++) {
+      const response = await fetch(fotos[i])
+      const blob = await response.blob()
+      const fileName = `${osId}/${Date.now()}-${i}.jpg`
+      const { data } = await supabase.storage.from('fotos-os').upload(fileName, blob)
       if (data) {
         const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
         urls.push(urlData.publicUrl)
@@ -155,14 +193,26 @@ export default function OrdensPage() {
             <div>
               <label className="block text-sm font-medium mb-2">Fotos</label>
               <input
+                ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                multiple
-                onChange={(e) => setFotos(Array.from(e.target.files || []))}
-                className="w-full border rounded-lg px-4 py-2"
+                capture="environment"
+                onChange={handleFoto}
+                className="hidden"
               />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="bg-orange-500 text-white px-4 py-2 rounded-lg"
+              >
+                Tirar Foto
+              </button>
               {fotos.length > 0 && (
-                <p className="text-sm text-gray-500 mt-1">{fotos.length} foto(s) selecionada(s)</p>
+                <div className="mt-3 flex gap-2 flex-wrap">
+                  {fotos.map((url, i) => (
+                    <img key={i} src={url} alt={`Foto ${i+1}`} className="w-20 h-20 object-cover rounded" />
+                  ))}
+                </div>
               )}
             </div>
           </div>
