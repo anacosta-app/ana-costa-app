@@ -1,10 +1,99 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+import { supabase } from '@/lib/supabase'
+
 export default function OrdensPage() {
+  const [ordens, setOrdens] = useState<any[]>([])
+  const [lojas, setLojas] = useState<any[]>([])
+  const [lojaId, setLojaId] = useState('')
+  const [observacoes, setObservacoes] = useState('')
+
+  useEffect(() => {
+    fetchOrdens()
+    fetchLojas()
+  }, [])
+
+  const fetchLojas = async () => {
+    const { data } = await supabase.from('lojas').select('id, nome').order('nome')
+    setLojas(data || [])
+  }
+
+  const fetchOrdens = async () => {
+    const { data } = await supabase
+      .from('ordens_servico')
+      .select('*, lojas(nome)')
+      .order('created_at', { ascending: false })
+    setOrdens(data || [])
+  }
+
+  const addOrdem = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const numero = 'OS-' + Date.now().toString().slice(-6)
+    await supabase.from('ordens_servico').insert({ 
+      loja_id: lojaId, 
+      numero: numero,
+      observacoes: observacoes 
+    })
+    setLojaId('')
+    setObservacoes('')
+    fetchOrdens()
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <h1 className="text-2xl font-bold">Ordens de Serviço</h1>
-      <p>Página em construção</p>
+    <div className="min-h-screen bg-gray-50">
+      <header className="bg-black text-white px-6 py-4">
+        <div className="max-w-6xl mx-auto flex justify-between items-center">
+          <a href="/dashboard" className="text-orange-400">← Voltar</a>
+          <h1 className="font-bold">Ordens de Serviço</h1>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto p-6">
+        <form onSubmit={addOrdem} className="bg-white p-6 rounded-xl shadow mb-6">
+          <h2 className="font-semibold mb-4">Nova Ordem de Serviço</h2>
+          <div className="space-y-4">
+            <select
+              value={lojaId}
+              onChange={(e) => setLojaId(e.target.value)}
+              className="w-full border rounded-lg px-4 py-2"
+              required
+            >
+              <option value="">Selecione a loja</option>
+              {lojas.map((l) => (
+                <option key={l.id} value={l.id}>{l.nome}</option>
+              ))}
+            </select>
+            <textarea
+              placeholder="Observações"
+              value={observacoes}
+              onChange={(e) => setObservacoes(e.target.value)}
+              className="w-full border rounded-lg px-4 py-2"
+              rows={3}
+            />
+          </div>
+          <button type="submit" className="mt-4 bg-orange-500 text-white px-6 py-2 rounded-lg">
+            Criar OS
+          </button>
+        </form>
+
+        <div className="space-y-3">
+          {ordens.map((os) => (
+            <div key={os.id} className="bg-white p-4 rounded-xl shadow">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h3 className="font-semibold">{os.numero}</h3>
+                  <p className="text-sm text-gray-600">{os.lojas?.nome}</p>
+                  <p className="text-sm text-gray-500 mt-1">{os.observacoes}</p>
+                </div>
+                <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded">
+                  {os.status}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </main>
     </div>
   )
 }
