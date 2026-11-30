@@ -17,6 +17,7 @@ export default function OrdensPage() {
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
   const [nomeGerente, setNomeGerente] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
+  const [servicos, setServicos] = useState<string[]>([''])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
@@ -37,6 +38,22 @@ export default function OrdensPage() {
       .select('*, lojas(nome, endereco, cidade)')
       .order('created_at', { ascending: false })
     setOrdens(data || [])
+  }
+
+  const addServico = () => {
+    setServicos([...servicos, ''])
+  }
+
+  const updateServico = (index: number, value: string) => {
+    const novos = [...servicos]
+    novos[index] = value
+    setServicos(novos)
+  }
+
+  const removeServico = (index: number) => {
+    if (servicos.length > 1) {
+      setServicos(servicos.filter((_, i) => i !== index))
+    }
   }
 
   const addWatermark = (file: File): Promise<Blob> => {
@@ -130,6 +147,11 @@ export default function OrdensPage() {
     return urls
   }
 
+  const marcarConcluida = async (osId: string) => {
+    await supabase.from('ordens_servico').update({ status: 'concluida' }).eq('id', osId)
+    fetchOrdens()
+  }
+
   const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
     const data = new Date().toLocaleDateString('pt-BR')
@@ -176,6 +198,17 @@ export default function OrdensPage() {
     doc.text('Cidade:', 20, y)
     doc.setFont('helvetica', 'normal')
     doc.text(os.lojas?.cidade || '', 50, y)
+    
+    if (os.servicos && os.servicos.length > 0) {
+      y += 12
+      doc.setFont('helvetica', 'bold')
+      doc.text('Serviços:', 20, y)
+      doc.setFont('helvetica', 'normal')
+      os.servicos.forEach((s: string, i: number) => {
+        y += 6
+        doc.text(`${i + 1}. ${s}`, 25, y)
+      })
+    }
     
     if (os.observacoes) {
       y += 12
@@ -260,12 +293,15 @@ export default function OrdensPage() {
     }
 
     const numero = 'OS-' + Date.now().toString().slice(-6)
+    const servicosFiltrados = servicos.filter(s => s.trim() !== '')
+    
     const { data: osData } = await supabase.from('ordens_servico').insert({ 
       loja_id: selectedLojaId, 
       numero: numero,
       observacoes: observacoes,
       nome_gerente: nomeGerente,
-      assinatura: assinatura
+      assinatura: assinatura,
+      servicos: servicosFiltrados
     }).select().single()
 
     if (osData && fotos.length > 0) {
@@ -292,6 +328,7 @@ export default function OrdensPage() {
     setFotos([])
     setNomeGerente('')
     setAssinatura(null)
+    setServicos([''])
     clearAssinatura()
     fetchOrdens()
   }
@@ -358,6 +395,37 @@ export default function OrdensPage() {
                 ))}
               </select>
             )}
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Serviços</label>
+              {servicos.map((servico, index) => (
+                <div key={index} className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    placeholder={`Serviço ${index + 1}`}
+                    value={servico}
+                    onChange={(e) => updateServico(index, e.target.value)}
+                    className="flex-1 border rounded-lg px-4 py-2"
+                  />
+                  {servicos.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeServico(index)}
+                      className="text-red-500 px-2"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={addServico}
+                className="text-sm text-orange-500"
+              >
+                + Adicionar serviço
+              </button>
+            </div>
 
             <textarea
               placeholder="Observações"
@@ -447,15 +515,32 @@ export default function OrdensPage() {
                   <h3 className="font-semibold">{os.numero}</h3>
                   <p className="text-sm text-gray-600">{os.lojas?.nome}</p>
                   <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
+                  {os.servicos && os.servicos.length > 0 && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      Serviços: {os.servicos.join(', ')}
+                    </p>
+                  )}
                   <p className="text-sm text-gray-500 mt-1">{os.observacoes}</p>
                   {os.nome_gerente && (
                     <p className="text-sm text-gray-600 mt-1">Gerente: {os.nome_gerente}</p>
                   )}
                 </div>
                 <div className="flex flex-col gap-2">
-                  <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded text-center">
+                  <span className={`text-xs px-2 py-1 rounded text-center ${
+                    os.status === 'concluida' 
+                      ? 'bg-green-100 text-green-600' 
+                      : 'bg-orange-100 text-orange-600'
+                  }`}>
                     {os.status}
                   </span>
+                  {os.status !== 'concluida' && os.fotos && os.fotos.length > 0 && (
+                    <button
+                      onClick={() => marcarConcluida(os.id)}
+                      className="text-xs bg-green-500 text-white px-2 py-1 rounded"
+                    >
+                      Concluir
+                    </button>
+                  )}
                   <button
                     onClick={() => gerarPDF(os)}
                     className="text-xs bg-black text-white px-2 py-1 rounded"
