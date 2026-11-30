@@ -15,6 +15,7 @@ export default function OrdensPage() {
   const [ordens, setOrdens] = useState<any[]>([])
   const [lojas, setLojas] = useState<any[]>([])
   const [lojaId, setLojaId] = useState('')
+  const [buscaLoja, setBuscaLoja] = useState('')
   const [observacoes, setObservacoes] = useState('')
   const [novaLoja, setNovaLoja] = useState(false)
   const [nomeLoja, setNomeLoja] = useState('')
@@ -45,6 +46,11 @@ export default function OrdensPage() {
       .order('created_at', { ascending: false })
     setOrdens(data || [])
   }
+
+  const lojasFiltradas = lojas.filter(l => 
+    l.nome.toLowerCase().includes(buscaLoja.toLowerCase()) ||
+    l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
+  )
 
   const addItem = () => {
     setItens([...itens, { descricao: '', local: '', fotos: [], feito: false }])
@@ -224,6 +230,7 @@ export default function OrdensPage() {
     })
 
     setLojaId('')
+    setBuscaLoja('')
     setObservacoes('')
     setNovaLoja(false)
     setNomeLoja('')
@@ -294,19 +301,28 @@ export default function OrdensPage() {
                     />
                   </div>
                 ) : (
-                  <select
-                    value={lojaId}
-                    onChange={(e) => setLojaId(e.target.value)}
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                    required
-                  >
-                    <option value="">Selecione a loja</option>
-                    {lojas.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.nome} - {l.endereco}
-                      </option>
-                    ))}
-                  </select>
+                  <>
+                    <input
+                      type="text"
+                      placeholder="Pesquisar loja por nome ou endereço..."
+                      value={buscaLoja}
+                      onChange={(e) => setBuscaLoja(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                    <select
+                      value={lojaId}
+                      onChange={(e) => setLojaId(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                      required
+                    >
+                      <option value="">Selecione a loja ({lojasFiltradas.length})</option>
+                      {lojasFiltradas.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.nome} - {l.endereco}
+                        </option>
+                      ))}
+                    </select>
+                  </>
                 )}
 
                 <div className="border-t pt-3">
