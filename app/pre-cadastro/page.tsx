@@ -19,6 +19,7 @@ export default function PreCadastroPage() {
   const [nome, setNome] = useState('')
   const [funcao, setFuncao] = useState('funcionario')
   const [permissoes, setPermissoes] = useState<string[]>(['ordens', 'agenda'])
+  const [editando, setEditando] = useState<any | null>(null)
 
   useEffect(() => {
     fetchLista()
@@ -39,10 +40,32 @@ export default function PreCadastroPage() {
 
   const addNome = async (e: React.FormEvent) => {
     e.preventDefault()
-    await supabase.from('pre_cadastro').insert({ nome, funcao, permissoes })
+    
+    if (editando) {
+      await supabase.from('pre_cadastro').update({ nome, funcao, permissoes }).eq('id', editando.id)
+      setEditando(null)
+    } else {
+      await supabase.from('pre_cadastro').insert({ nome, funcao, permissoes })
+    }
+    
     setNome('')
+    setFuncao('funcionario')
     setPermissoes(['ordens', 'agenda'])
     fetchLista()
+  }
+
+  const iniciarEdicao = (item: any) => {
+    setEditando(item)
+    setNome(item.nome)
+    setFuncao(item.funcao)
+    setPermissoes(item.permissoes || ['ordens', 'agenda'])
+  }
+
+  const cancelarEdicao = () => {
+    setEditando(null)
+    setNome('')
+    setFuncao('funcionario')
+    setPermissoes(['ordens', 'agenda'])
   }
 
   const excluir = async (id: string) => {
@@ -63,7 +86,7 @@ export default function PreCadastroPage() {
 
       <main className="max-w-2xl mx-auto p-6">
         <form onSubmit={addNome} className="bg-white p-6 rounded-xl shadow mb-6">
-          <h2 className="font-semibold mb-4">Adicionar pessoa</h2>
+          <h2 className="font-semibold mb-4">{editando ? 'Editar pessoa' : 'Adicionar pessoa'}</h2>
           
           <div className="space-y-4">
             <input
@@ -104,9 +127,16 @@ export default function PreCadastroPage() {
             </div>
           </div>
 
-          <button type="submit" className="w-full mt-4 bg-orange-500 text-white py-2 rounded-lg">
-            Adicionar
-          </button>
+          <div className="flex gap-2 mt-4">
+            {editando && (
+              <button type="button" onClick={cancelarEdicao} className="flex-1 border py-2 rounded-lg">
+                Cancelar
+              </button>
+            )}
+            <button type="submit" className="flex-1 bg-orange-500 text-white py-2 rounded-lg">
+              {editando ? 'Salvar' : 'Adicionar'}
+            </button>
+          </div>
         </form>
 
         <div className="bg-white rounded-xl shadow">
@@ -121,12 +151,20 @@ export default function PreCadastroPage() {
                   {item.permissoes?.join(', ') || 'sem permissões'}
                 </p>
               </div>
-              <button
-                onClick={() => excluir(item.id)}
-                className="text-red-500 text-sm"
-              >
-                Excluir
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => iniciarEdicao(item)}
+                  className="text-orange-500 text-sm"
+                >
+                  Editar
+                </button>
+                <button
+                  onClick={() => excluir(item.id)}
+                  className="text-red-500 text-sm"
+                >
+                  Excluir
+                </button>
+              </div>
             </div>
           ))}
         </div>
