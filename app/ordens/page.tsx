@@ -303,7 +303,7 @@ export default function OrdensPage() {
                     <option value="">Selecione a loja</option>
                     {lojas.map((l) => (
                       <option key={l.id} value={l.id}>
-                        {l.nome}
+                        {l.nome} - {l.endereco}
                       </option>
                     ))}
                   </select>
@@ -441,6 +441,7 @@ export default function OrdensPage() {
                     <div>
                       <h3 className="font-semibold">{os.numero}</h3>
                       <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
+                      <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
                     </div>
                     <span className={`text-xs px-2 py-1 rounded-full ${
                       os.status === 'concluida' 
