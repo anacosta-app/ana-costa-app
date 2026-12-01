@@ -446,16 +446,27 @@ export default function OrdensPage() {
                         onChange={(e) => updateItem(index, 'local', e.target.value)}
                         className="w-full border rounded-lg px-3 py-2 text-sm mb-2"
                       />
-                      <label className="bg-orange-500 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
-                        📷 Tirar Foto
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          onChange={(e) => handleFoto(index, e)}
-                          className="hidden"
-                        />
-                      </label>
+                      <div className="flex gap-2">
+                        <label className="bg-orange-500 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
+                          📷 Tirar Foto
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={(e) => handleFoto(index, e)}
+                            className="hidden"
+                          />
+                        </label>
+                        <label className="bg-gray-500 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
+                          🖼️ Galeria
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleFoto(index, e)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
                       {item.fotos.length > 0 && (
                         <div className="mt-2 grid grid-cols-3 gap-2">
                           {item.fotos.map((url, i) => (
