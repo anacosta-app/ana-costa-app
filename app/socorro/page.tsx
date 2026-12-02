@@ -293,7 +293,7 @@ export default function SocorroPage() {
 
     doc.setFontSize(10)
     doc.setFont('helvetica', 'normal')
-    doc.text(`Nº ${s.numero}`, 105, 55, { align: 'center' })
+    doc.text('Nº ' + s.numero, 105, 55, { align: 'center' })
 
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
@@ -301,7 +301,7 @@ export default function SocorroPage() {
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.text(`situada na ${s.lojas?.endereco || ''}`, 15, 75)
+    doc.text('situada na ' + (s.lojas?.endereco || ''), 15, 75)
 
     let y = 86
     doc.setFont('helvetica', 'bold')
@@ -319,9 +319,9 @@ export default function SocorroPage() {
       }
 
       doc.setTextColor(0)
-      doc.text(`- ${item.descricao || 'Serviço'}`, 15, y)
+      doc.text('- ' + (item.descricao || 'Serviço'), 15, y)
       if (item.local) {
-        doc.text(`  Local: ${item.local}`, 20, y + 5)
+        doc.text('  Local: ' + item.local, 20, y + 5)
         y += 5
       }
       y += 8
@@ -374,7 +374,7 @@ export default function SocorroPage() {
 
     if (s.nome_gerente) {
       doc.setFont('helvetica', 'bold')
-      doc.text(`Gerente: ${s.nome_gerente}`, 15, y)
+      doc.text('Gerente: ' + s.nome_gerente, 15, y)
       y += 6
     }
 
@@ -382,7 +382,7 @@ export default function SocorroPage() {
     const dataFormatada = new Date(s.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
     doc.text(dataFormatada, 15, y)
 
-    doc.save(`${s.numero}.pdf`)
+    doc.save(s.numero + '.pdf')
   }
 
   const uploadFotosItem = async (socorroId: string, itemIndex: number, fotos: string[]) => {
@@ -395,7 +395,7 @@ export default function SocorroPage() {
         }
         const response = await fetch(fotos[i])
         const blob = await response.blob()
-        const fileName = `${socorroId}/item${itemIndex}-${Date.now()}-${i}.jpg`
+        const fileName = socorroId + '/item' + itemIndex + '-' + Date.now() + '-' + i + '.jpg'
         const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true, contentType: 'image/jpeg' })
         if (data && !error) {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
@@ -415,7 +415,7 @@ export default function SocorroPage() {
     try {
       if (novaLoja && nomeLoja && isAdmin) {
         const { data } = await supabase.from('lojas').insert({
-          nome: `OXXO - ${nomeLoja}`,
+          nome: 'OXXO - ' + nomeLoja,
           endereco: enderecoLoja,
           cidade: cidadeLoja
         }).select().single()
@@ -654,7 +654,7 @@ export default function SocorroPage() {
                       />
                       <div className="flex gap-2">
                         <label className="bg-orange-500 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
-                          📷 Tirar Foto
+                          Tirar Foto
                           <input
                             type="file"
                             accept="image/*"
@@ -664,7 +664,7 @@ export default function SocorroPage() {
                           />
                         </label>
                         <label className="bg-gray-600 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
-                          🖼️ Escolher Fotos
+                          Escolher Fotos
                           <input
                             type="file"
                             accept="image/*"
@@ -786,17 +786,13 @@ export default function SocorroPage() {
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-2">
-                      <span className={`text-xs px-2 py-1 rounded-full ${
-                        getStatus(s) === 'concluida' 
-                          ? 'bg-green-100 text-green-600' 
-                          : 'bg-orange-100 text-orange-600'
-                      }`}>
+                      <span className={'text-xs px-2 py-1 rounded-full ' + (getStatus(s) === 'concluida' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600')}>
                         {getStatus(s) === 'concluida' ? 'Concluída' : 'Em andamento'}
                       </span>
-                      <button onClick={() => editarSocorro(s)} className="text-xs text-blue-500">✏️ Editar</button>
-                      <button onClick={() => gerarPDF(s)} className="text-xs text-orange-500">📄 PDF</button>
+                      <button onClick={() => editarSocorro(s)} className="text-xs text-blue-500">Editar</button>
+                      <button onClick={() => gerarPDF(s)} className="text-xs text-orange-500">PDF</button>
                       {isAdmin && (
-                        <button onClick={() => excluirSocorro(s.id)} className="text-xs text-red-500">🗑️ Excluir</button>
+                        <button onClick={() => excluirSocorro(s.id)} className="text-xs text-red-500">Excluir</button>
                       )}
                     </div>
                   </div>
@@ -826,11 +822,7 @@ export default function SocorroPage() {
 
             <div className="p-4">
               <div className="flex items-center gap-2 mb-4">
-                <span className={`text-xs px-2 py-1 rounded-full ${
-                  getStatus(socorroAberto) === 'concluida' 
-                    ? 'bg-green-100 text-green-600' 
-                    : 'bg-orange-100 text-orange-600'
-                }`}>
+                <span className={'text-xs px-2 py-1 rounded-full ' + (getStatus(socorroAberto) === 'concluida' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600')}>
                   {getStatus(socorroAberto) === 'concluida' ? 'Concluída' : 'Em andamento'}
                 </span>
                 <span className="text-sm text-gray-500">
@@ -886,7 +878,7 @@ export default function SocorroPage() {
               <button onClick={() => editarSocorro(socorroAberto)} className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm">Editar</button>
               <button onClick={() => gerarPDF(socorroAberto)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
               {isAdmin && (
-                <button onClick={() => excluirSocorro(socorroAberto.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">🗑️</button>
+                <button onClick={() => excluirSocorro(socorroAberto.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">Excluir</button>
               )}
             </div>
           </div>
