@@ -33,14 +33,16 @@ export default function OrdensPage() {
   const [isDrawing, setIsDrawing] = useState(false)
 
   useEffect(() => {
-    fetchOrdens()
-    fetchLojas()
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) {
-        setUserRole(data.user.user_metadata?.funcao || 'funcionario')
-        setUserName(data.user.user_metadata?.nome || data.user.email || 'Usuário')
+        const role = data.user.user_metadata?.funcao || 'funcionario'
+        const nome = data.user.user_metadata?.nome || data.user.email || 'Usuário'
+        setUserRole(role)
+        setUserName(nome)
+        fetchOrdens(role, nome)
       }
     })
+    fetchLojas()
   }, [])
 
   const fetchLojas = async () => {
@@ -48,11 +50,21 @@ export default function OrdensPage() {
     setLojas(data || [])
   }
 
-  const fetchOrdens = async () => {
-    const { data } = await supabase
+  const fetchOrdens = async (role?: string, nome?: string) => {
+    const currentRole = role || userRole
+    const currentNome = nome || userName
+    const isAdmin = currentRole === 'ceo' || currentRole === 'gerente'
+
+    let query = supabase
       .from('ordens_servico')
       .select('*, lojas(nome, endereco, cidade)')
       .order('created_at', { ascending: false })
+
+    if (!isAdmin && currentNome) {
+      query = query.eq('criado_por', currentNome)
+    }
+
+    const { data } = await query
     setOrdens(data || [])
   }
 
