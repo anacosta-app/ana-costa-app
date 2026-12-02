@@ -80,6 +80,7 @@ export default function OrdensPage() {
   const addWatermark = (file: File): Promise<Blob> => {
     return new Promise((resolve) => {
       const img = new Image()
+      const logo = new Image()
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d')!
 
@@ -88,16 +89,37 @@ export default function OrdensPage() {
         canvas.height = img.height
         ctx.drawImage(img, 0, 0)
 
-        const now = new Date()
-        const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+        logo.onload = () => {
+          const logoW = img.width * 0.45
+          const logoH = (logo.height / logo.width) * logoW
+          const logoX = (img.width - logoW) / 2
+          const logoY = (img.height - logoH) / 2
+          ctx.globalAlpha = 0.3
+          ctx.drawImage(logo, logoX, logoY, logoW, logoH)
+          ctx.globalAlpha = 1
 
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
-        ctx.fillRect(8, img.height - 55, 320, 45)
-        ctx.fillStyle = '#ffffff'
-        ctx.font = 'bold 22px Arial'
-        ctx.fillText(dataHora, 16, img.height - 25)
+          const now = new Date()
+          const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-        canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
+          ctx.fillRect(8, img.height - 55, 320, 45)
+          ctx.fillStyle = '#ffffff'
+          ctx.font = 'bold 22px Arial'
+          ctx.fillText(dataHora, 16, img.height - 25)
+
+          canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
+        }
+        logo.onerror = () => {
+          const now = new Date()
+          const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
+          ctx.fillRect(8, img.height - 55, 320, 45)
+          ctx.fillStyle = '#ffffff'
+          ctx.font = 'bold 22px Arial'
+          ctx.fillText(dataHora, 16, img.height - 25)
+          canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
+        }
+        logo.src = '/logo2.png'
       }
       img.src = URL.createObjectURL(file)
     })
@@ -202,56 +224,48 @@ export default function OrdensPage() {
   const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
 
-    // Marca d'água de fundo
-    doc.setFontSize(60)
-    doc.setTextColor(240, 240, 240)
-    doc.text('ANA COSTA', 105, 150, { align: 'center', angle: 45 })
-
-    // Logo (tenta carregar)
     try {
-      const logo = await loadImage('/logo.png')
-      doc.addImage(logo, 'PNG', 15, 8, 40, 20)
-    } catch (e) {
-      try {
-        const logo2 = await loadImage('/logo2.png')
-        doc.addImage(logo2, 'PNG', 15, 8, 40, 20)
-      } catch (e2) {}
-    }
+      const logoBg = await loadImage('/logo2.png')
+      const pageW = 210
+      const pageH = 297
+      const logoW = 150
+      const logoH = (logoBg.height / logoBg.width) * logoW
+      const logoX = (pageW - logoW) / 2
+      const logoY = (pageH - logoH) / 2
+      doc.addImage(logoBg, 'PNG', logoX, logoY, logoW, logoH)
+    } catch (e) {}
 
-    doc.setFontSize(13)
+    doc.setFontSize(14)
     doc.setTextColor(0)
     doc.setFont('helvetica', 'bold')
-    doc.text('Ana Costa Portas de Aço', 60, 16)
+    doc.text('Ana Costa Portas de Aço Manuais e Automáticas', 105, 18, { align: 'center' })
+
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
-    doc.text('Manuais e Automáticas', 60, 21)
-
-    doc.setFontSize(8)
-    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 30, { align: 'center' })
-    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 35, { align: 'center' })
-    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 40, { align: 'center' })
+    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 25, { align: 'center' })
+    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 30, { align: 'center' })
+    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 35, { align: 'center' })
 
     doc.setDrawColor(0)
     doc.setLineWidth(0.3)
-    doc.line(15, 44, 195, 44)
+    doc.line(15, 40, 195, 40)
 
     doc.setFontSize(16)
     doc.setFont('helvetica', 'bold')
-    doc.setTextColor(0)
-    doc.text('RELATÓRIO', 105, 54, { align: 'center' })
+    doc.text('RELATÓRIO', 105, 50, { align: 'center' })
 
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
-    doc.text(os.lojas?.nome || 'Loja', 15, 66)
+    doc.text(os.lojas?.nome || 'Loja', 15, 62)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 73)
+    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 69)
     if (os.nome_gerente) {
-      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 80)
+      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 76)
     }
 
-    let y = 90
+    let y = 86
     doc.setFont('helvetica', 'bold')
     doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
     y += 8
@@ -262,10 +276,16 @@ export default function OrdensPage() {
       
       if (y > 250) {
         doc.addPage()
-        doc.setFontSize(60)
-        doc.setTextColor(240, 240, 240)
-        doc.text('ANA COSTA', 105, 150, { align: 'center', angle: 45 })
-        doc.setTextColor(0)
+        try {
+          const logoBg = await loadImage('/logo2.png')
+          const pageW = 210
+          const pageH = 297
+          const logoW = 150
+          const logoH = (logoBg.height / logoBg.width) * logoW
+          const logoX = (pageW - logoW) / 2
+          const logoY = (pageH - logoH) / 2
+          doc.addImage(logoBg, 'PNG', logoX, logoY, logoW, logoH)
+        } catch (e) {}
         y = 20
       }
 
@@ -282,10 +302,16 @@ export default function OrdensPage() {
         for (let i = 0; i < item.fotos.length; i++) {
           if (y > 210) {
             doc.addPage()
-            doc.setFontSize(60)
-            doc.setTextColor(240, 240, 240)
-            doc.text('ANA COSTA', 105, 150, { align: 'center', angle: 45 })
-            doc.setTextColor(0)
+            try {
+              const logoBg = await loadImage('/logo2.png')
+              const pageW = 210
+              const pageH = 297
+              const logoW = 150
+              const logoH = (logoBg.height / logoBg.width) * logoW
+              const logoX = (pageW - logoW) / 2
+              const logoY = (pageH - logoH) / 2
+              doc.addImage(logoBg, 'PNG', logoX, logoY, logoW, logoH)
+            } catch (e) {}
             y = 20
           }
           try {
