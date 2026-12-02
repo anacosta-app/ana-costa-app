@@ -180,6 +180,25 @@ export default function OrdensPage() {
     window.scrollTo(0, 0)
   }
 
+  const excluirOS = async (id: string) => {
+    if (!isAdmin) return
+    if (confirm('Tem certeza que deseja excluir esta OS?')) {
+      await supabase.from('ordens_servico').delete().eq('id', id)
+      fetchOrdens()
+      if (osAberta?.id === id) setOsAberta(null)
+    }
+  }
+
+  const loadImage = (url: string): Promise<HTMLImageElement> => {
+    return new Promise((resolve, reject) => {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => resolve(img)
+      img.onerror = reject
+      img.src = url
+    })
+  }
+
   const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
 
@@ -192,9 +211,7 @@ export default function OrdensPage() {
         logoImg.onerror = resolve
       })
       doc.addImage(logoImg, 'PNG', 10, 10, 50, 25)
-    } catch (e) {
-      console.log('Logo não carregou')
-    }
+    } catch (e) {}
 
     doc.setFontSize(18)
     doc.setTextColor(255, 102, 0)
@@ -227,7 +244,14 @@ export default function OrdensPage() {
     doc.text('Serviços:', 10, y)
     y += 8
 
-    os.itens?.forEach((item: any, index: number) => {
+    for (let index = 0; index < (os.itens?.length || 0); index++) {
+      const item = os.itens[index]
+      
+      if (y > 250) {
+        doc.addPage()
+        y = 20
+      }
+
       doc.setFontSize(10)
       doc.setTextColor(0)
       doc.text(`${index + 1}. ${item.descricao || 'Serviço'}`, 15, y)
@@ -238,10 +262,33 @@ export default function OrdensPage() {
       }
       doc.setTextColor(item.feito ? 0 : 150)
       doc.text(`   Status: ${item.feito ? 'Concluído' : 'Pendente'}`, 15, y + 5)
-      y += 12
-    })
+      y += 10
+
+      if (item.fotos && item.fotos.length > 0) {
+        for (let i = 0; i < item.fotos.length; i++) {
+          if (y > 240) {
+            doc.addPage()
+            y = 20
+          }
+          try {
+            const img = await loadImage(item.fotos[i])
+            const imgWidth = 60
+            const imgHeight = (img.height * imgWidth) / img.width
+            doc.addImage(img, 'JPEG', 20, y, imgWidth, Math.min(imgHeight, 50))
+            y += Math.min(imgHeight, 50) + 5
+          } catch (e) {
+            console.log('Erro ao carregar foto')
+          }
+        }
+      }
+      y += 5
+    }
 
     if (os.observacoes) {
+      if (y > 250) {
+        doc.addPage()
+        y = 20
+      }
       y += 5
       doc.setFontSize(12)
       doc.setTextColor(0)
@@ -249,18 +296,21 @@ export default function OrdensPage() {
       doc.setFontSize(10)
       doc.setTextColor(80)
       doc.text(os.observacoes, 10, y + 8)
+      y += 15
     }
 
     if (os.assinatura) {
-      y += 25
+      if (y > 240) {
+        doc.addPage()
+        y = 20
+      }
+      y += 5
       doc.setFontSize(10)
       doc.setTextColor(0)
       doc.text('Assinatura:', 10, y)
       try {
         doc.addImage(os.assinatura, 'PNG', 10, y + 5, 50, 25)
-      } catch (e) {
-        console.log('Assinatura não carregou')
-      }
+      } catch (e) {}
     }
 
     doc.setFontSize(8)
@@ -372,9 +422,7 @@ export default function OrdensPage() {
             gerente: nomeGerente
           })
         })
-      } catch (e) {
-        console.log('Erro ao enviar email')
-      }
+      } catch (e) {}
     }
 
     setLojaId('')
@@ -655,6 +703,14 @@ export default function OrdensPage() {
                       >
                         📄 PDF
                       </button>
+                      {isAdmin && (
+                        <button
+                          onClick={() => excluirOS(os.id)}
+                          className="text-xs text-red-500"
+                        >
+                          🗑️ Excluir
+                        </button>
+                      )}
                     </div>
                   </div>
                   <p className="text-xs text-gray-400 mt-2">
@@ -756,6 +812,14 @@ export default function OrdensPage() {
               >
                 Gerar PDF
               </button>
+              {isAdmin && (
+                <button 
+                  onClick={() => excluirOS(osAberta.id)}
+                  className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm"
+                >
+                  🗑️
+                </button>
+              )}
             </div>
           </div>
         )}
