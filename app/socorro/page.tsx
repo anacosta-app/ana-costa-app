@@ -2,37 +2,73 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import jsPDF from 'jspdf'
+
+interface ItemServico {
+  descricao: string
+  local: string
+  fotos: string[]
+  feito: boolean
+}
 
 export default function SocorroPage() {
   const [socorros, setSocorros] = useState<any[]>([])
   const [lojas, setLojas] = useState<any[]>([])
   const [lojaId, setLojaId] = useState('')
   const [buscaLoja, setBuscaLoja] = useState('')
-  const [descricao, setDescricao] = useState('')
-  const [fotos, setFotos] = useState<string[]>([])
-  const [nomeGerente, setNomeGerente] = useState('')
-  const [assinatura, setAssinatura] = useState<string | null>(null)
+  const [buscaSocorro, setBuscaSocorro] = useState('')
   const [observacoes, setObservacoes] = useState('')
+  const [novaLoja, setNovaLoja] = useState(false)
+  const [nomeLoja, setNomeLoja] = useState('')
+  const [enderecoLoja, setEnderecoLoja] = useState('')
+  const [cidadeLoja, setCidadeLoja] = useState('')
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
+  const [nomeGerente, setNomeGerente] = useState('')
+  const [executadoPor, setExecutadoPor] = useState('')
+  const [assinatura, setAssinatura] = useState<string | null>(null)
+  const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', local: '', fotos: [], feito: false }])
+  const [socorroAberto, setSocorroAberto] = useState<any | null>(null)
+  const [userRole, setUserRole] = useState('')
+  const [userName, setUserName] = useState('')
+  const [editandoId, setEditandoId] = useState<string | null>(null)
+  const [mensagem, setMensagem] = useState('')
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
 
   useEffect(() => {
-    fetchSocorros()
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        const role = data.user.user_metadata?.funcao || 'funcionario'
+        const nome = data.user.user_metadata?.nome || data.user.email?.split('@')[0] || 'Usuário'
+        setUserRole(role)
+        setUserName(nome)
+        fetchSocorros(role, nome)
+      }
+    })
     fetchLojas()
   }, [])
-
-  const fetchSocorros = async () => {
-    const { data } = await supabase
-      .from('socorro')
-      .select('*, lojas(nome, endereco, cidade)')
-      .order('created_at', { ascending: false })
-    setSocorros(data || [])
-  }
 
   const fetchLojas = async () => {
     const { data } = await supabase.from('lojas').select('id, nome, endereco, cidade').order('nome')
     setLojas(data || [])
+  }
+
+  const fetchSocorros = async (role?: string, nome?: string) => {
+    const currentRole = role || userRole
+    const currentNome = nome || userName
+    const isAdmin = currentRole === 'ceo' || currentRole === 'gerente'
+
+    let query = supabase
+      .from('socorros')
+      .select('*, lojas(nome, endereco, cidade)')
+      .order('created_at', { ascending: false })
+
+    if (!isAdmin && currentNome) {
+      query = query.eq('criado_por', currentNome)
+    }
+
+    const { data } = await query
+    setSocorros(data || [])
   }
 
   const lojasFiltradas = lojas.filter(l => 
@@ -40,43 +76,99 @@ export default function SocorroPage() {
     l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
   )
 
+  const socorrosFiltrados = socorros.filter(s => 
+    s.numero?.toLowerCase().includes(buscaSocorro.toLowerCase()) ||
+    s.lojas?.nome?.toLowerCase().includes(buscaSocorro.toLowerCase()) ||
+    s.lojas?.endereco?.toLowerCase().includes(buscaSocorro.toLowerCase())
+  )
+
+  const isAdmin = userRole === 'ceo' || userRole === 'gerente'
+
+  const addItem = () => {
+    setItens([...itens, { descricao: '', local: '', fotos: [], feito: false }])
+  }
+
+  const updateItem = (index: number, field: string, value: any) => {
+    const novos = [...itens]
+    novos[index] = { ...novos[index], [field]: value }
+    setItens(novos)
+  }
+
+  const removeItem = (index: number) => {
+    if (itens.length > 1) {
+      setItens(itens.filter((_, i) => i !== index))
+    }
+  }
+
   const addWatermark = (file: File): Promise<Blob> => {
     return new Promise((resolve) => {
       const img = new Image()
+      const logo = new Image()
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d')!
-      
+
       img.onload = () => {
         canvas.width = img.width
         canvas.height = img.height
         ctx.drawImage(img, 0, 0)
-        
-        const now = new Date()
-        const dataHora = now.toLocaleString('pt-BR')
-        
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
-        ctx.fillRect(10, img.height - 50, 280, 40)
-        ctx.fillStyle = 'white'
-        ctx.font = 'bold 20px Arial'
-        ctx.fillText(dataHora, 20, img.height - 25)
-        
-        canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.9)
+
+        logo.onload = () => {
+          const logoW = img.width * 0.5
+          const logoH = (logo.height / logo.width) * logoW
+          const logoX = (img.width - logoW) / 2
+          const logoY = (img.height - logoH) / 2
+          ctx.globalAlpha = 0.15
+          ctx.drawImage(logo, logoX, logoY, logoW, logoH)
+          ctx.globalAlpha = 1
+
+          const now = new Date()
+          const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
+          ctx.fillRect(8, img.height - 50, 300, 40)
+          ctx.fillStyle = '#ffffff'
+          ctx.font = 'bold 20px Arial'
+          ctx.fillText(dataHora, 16, img.height - 22)
+
+          canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
+        }
+        logo.onerror = () => {
+          const now = new Date()
+          const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
+          ctx.fillRect(8, img.height - 50, 300, 40)
+          ctx.fillStyle = '#ffffff'
+          ctx.font = 'bold 20px Arial'
+          ctx.fillText(dataHora, 16, img.height - 22)
+          canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
+        }
+        logo.src = '/logo2.png'
       }
       img.src = URL.createObjectURL(file)
     })
   }
 
-  const handleFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    
-    const watermarked = await addWatermark(file)
-    const url = URL.createObjectURL(watermarked)
-    setFotos([...fotos, url])
+  const handleFoto = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      const watermarked = await addWatermark(file)
+      const url = URL.createObjectURL(watermarked)
+      setItens(prev => {
+        const novos = [...prev]
+        novos[index].fotos = [...novos[index].fotos, url]
+        return novos
+      })
+    }
+    e.target.value = ''
   }
 
-  const removeFoto = (index: number) => {
-    setFotos(fotos.filter((_, i) => i !== index))
+  const removeFoto = (itemIndex: number, fotoIndex: number) => {
+    const novos = [...itens]
+    novos[itemIndex].fotos = novos[itemIndex].fotos.filter((_, i) => i !== fotoIndex)
+    setItens(novos)
   }
 
   const startDrawing = (e: React.TouchEvent | React.MouseEvent) => {
@@ -122,268 +214,690 @@ export default function SocorroPage() {
     }
   }
 
-  const uploadFotos = async (socorroId: string) => {
+  const editarSocorro = (s: any) => {
+    setEditandoId(s.id)
+    setLojaId(s.loja_id || '')
+    setObservacoes(s.observacoes || '')
+    setNomeGerente(s.nome_gerente || '')
+    setExecutadoPor(s.executado_por || '')
+    setAssinatura(s.assinatura || null)
+    setItens(s.itens?.length > 0 ? s.itens : [{ descricao: '', local: '', fotos: [], feito: false }])
+    setSocorroAberto(null)
+    window.scrollTo(0, 0)
+  }
+
+  const excluirSocorro = async (id: string) => {
+    if (!isAdmin) return
+    if (confirm('Tem certeza que deseja excluir este Socorro?')) {
+      await supabase.from('socorros').delete().eq('id', id)
+      fetchSocorros()
+      if (socorroAberto?.id === id) setSocorroAberto(null)
+    }
+  }
+
+  const loadImage = (url: string): Promise<HTMLImageElement> => {
+    return new Promise((resolve, reject) => {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => resolve(img)
+      img.onerror = reject
+      img.src = url
+    })
+  }
+
+  const addLogoWatermark = async (doc: jsPDF) => {
+    try {
+      const logo = await loadImage('/logo2.png')
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      canvas.width = 800
+      canvas.height = 800
+      ctx.globalAlpha = 0.08
+      const logoW = 650
+      const logoH = (logo.height / logo.width) * logoW
+      ctx.drawImage(logo, (800 - logoW) / 2, (800 - logoH) / 2, logoW, logoH)
+      const watermarkData = canvas.toDataURL('image/png')
+      doc.addImage(watermarkData, 'PNG', 15, 60, 180, 180)
+    } catch (e) {}
+  }
+
+  const gerarPDF = async (s: any) => {
+    const doc = new jsPDF()
+
+    await addLogoWatermark(doc)
+
+    try {
+      const logoHeader = await loadImage('/logo2.png')
+      doc.addImage(logoHeader, 'PNG', 15, 8, 25, 25)
+    } catch (e) {}
+
+    doc.setFontSize(12)
+    doc.setTextColor(0)
+    doc.setFont('helvetica', 'bold')
+    doc.text('Ana Costa Portas de Aço Manuais e Automáticas', 105, 16, { align: 'center' })
+
+    doc.setFontSize(8)
+    doc.setFont('helvetica', 'normal')
+    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 22, { align: 'center' })
+    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 27, { align: 'center' })
+    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 32, { align: 'center' })
+
+    doc.setDrawColor(0)
+    doc.setLineWidth(0.2)
+    doc.line(20, 38, 190, 38)
+
+    doc.setFontSize(15)
+    doc.setFont('helvetica', 'bold')
+    doc.text('SOCORRO / EMERGÊNCIA', 105, 48, { align: 'center' })
+
+    doc.setFontSize(10)
+    doc.setFont('helvetica', 'normal')
+    doc.text(`Nº ${s.numero}`, 105, 55, { align: 'center' })
+
+    doc.setFontSize(11)
+    doc.setFont('helvetica', 'bold')
+    doc.text(s.lojas?.nome || 'Loja', 15, 68)
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10)
+    doc.text(`situada na ${s.lojas?.endereco || ''}`, 15, 75)
+
+    let y = 86
+    doc.setFont('helvetica', 'bold')
+    doc.text('Serviço de emergência especificamente descrito para:', 15, y)
+    y += 8
+
+    doc.setFont('helvetica', 'normal')
+    for (let index = 0; index < (s.itens?.length || 0); index++) {
+      const item = s.itens[index]
+      
+      if (y > 250) {
+        doc.addPage()
+        await addLogoWatermark(doc)
+        y = 20
+      }
+
+      doc.setTextColor(0)
+      doc.text(`- ${item.descricao || 'Serviço'}`, 15, y)
+      if (item.local) {
+        doc.text(`  Local: ${item.local}`, 20, y + 5)
+        y += 5
+      }
+      y += 8
+
+      if (item.fotos && item.fotos.length > 0) {
+        for (let i = 0; i < item.fotos.length; i++) {
+          if (y > 210) {
+            doc.addPage()
+            await addLogoWatermark(doc)
+            y = 20
+          }
+          try {
+            const img = await loadImage(item.fotos[i])
+            const imgWidth = 80
+            const imgHeight = (img.height * imgWidth) / img.width
+            doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 60))
+            y += Math.min(imgHeight, 60) + 6
+          } catch (e) {}
+        }
+      }
+    }
+
+    if (s.observacoes) {
+      if (y > 240) {
+        doc.addPage()
+        await addLogoWatermark(doc)
+        y = 20
+      }
+      y += 5
+      doc.setFont('helvetica', 'bold')
+      doc.text('Observações:', 15, y)
+      doc.setFont('helvetica', 'normal')
+      doc.text(s.observacoes, 15, y + 6)
+      y += 12
+    }
+
+    if (y > 250) {
+      doc.addPage()
+      await addLogoWatermark(doc)
+      y = 20
+    }
+
+    y += 10
+    if (s.assinatura) {
+      try {
+        doc.addImage(s.assinatura, 'PNG', 15, y, 50, 25)
+        y += 28
+      } catch (e) {}
+    }
+
+    if (s.nome_gerente) {
+      doc.setFont('helvetica', 'bold')
+      doc.text(`Gerente: ${s.nome_gerente}`, 15, y)
+      y += 6
+    }
+
+    doc.setFont('helvetica', 'normal')
+    const dataFormatada = new Date(s.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
+    doc.text(dataFormatada, 15, y)
+
+    doc.save(`${s.numero}.pdf`)
+  }
+
+  const uploadFotosItem = async (socorroId: string, itemIndex: number, fotos: string[]) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
       try {
         const response = await fetch(fotos[i])
         const blob = await response.blob()
-        const fileName = `socorro/${socorroId}-${Date.now()}-${i}.jpg`
-        const { data } = await supabase.storage.from('fotos-os').upload(fileName, blob)
-        if (data) {
+        const fileName = `${socorroId}/item${itemIndex}-${Date.now()}-${i}.jpg`
+        const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true })
+        if (data && !error) {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
           urls.push(urlData.publicUrl)
         }
-      } catch (e) {
-        console.error('Erro upload', e)
-      }
+      } catch (e) {}
     }
     return urls
   }
 
   const addSocorro = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    const numero = 'SOC-' + Date.now().toString().slice(-6)
-    const agora = new Date()
-    
-    const { data: socorroData } = await supabase.from('socorro').insert({
-      numero,
-      loja_id: lojaId,
-      descricao,
-      nome_gerente: nomeGerente,
-      assinatura,
-      observacoes,
-      fotos: []
-    }).select().single()
+    setMensagem('Salvando...')
+    let selectedLojaId = lojaId
+    let numeroSocorro = ''
 
-    if (socorroData && fotos.length > 0) {
-      const urls = await uploadFotos(socorroData.id)
-      await supabase.from('socorro').update({ fotos: urls }).eq('id', socorroData.id)
+    if (novaLoja && nomeLoja && isAdmin) {
+      const { data } = await supabase.from('lojas').insert({
+        nome: `OXXO - ${nomeLoja}`,
+        endereco: enderecoLoja,
+        cidade: cidadeLoja
+      }).select().single()
+      if (data) selectedLojaId = data.id
+      fetchLojas()
+    }
+
+    if (!selectedLojaId && !novaLoja) {
+      setMensagem('Selecione uma loja')
+      setTimeout(() => setMensagem(''), 3000)
+      return
+    }
+
+    if (editandoId) {
+      const itensComFotos = []
+      for (let i = 0; i < itens.length; i++) {
+        const item = itens[i]
+        const novasFotos = item.fotos.filter(f => f.startsWith('blob:'))
+        const fotosExistentes = item.fotos.filter(f => !f.startsWith('blob:'))
+        const urlsNovas = await uploadFotosItem(editandoId, i, novasFotos)
+        itensComFotos.push({
+          descricao: item.descricao,
+          local: item.local,
+          fotos: [...fotosExistentes, ...urlsNovas],
+          feito: item.feito
+        })
+      }
+
+      await supabase.from('socorros').update({
+        loja_id: selectedLojaId,
+        observacoes: observacoes,
+        nome_gerente: nomeGerente,
+        executado_por: executadoPor,
+        assinatura: assinatura,
+        itens: itensComFotos
+      }).eq('id', editandoId)
+
+      numeroSocorro = socorros.find(s => s.id === editandoId)?.numero || ''
+      setEditandoId(null)
+      setMensagem('Socorro atualizado com sucesso!')
+    } else {
+      numeroSocorro = 'SOC-' + Date.now().toString().slice(-6)
+
+      const { data: socorroData } = await supabase.from('socorros').insert({ 
+        loja_id: selectedLojaId, 
+        numero: numeroSocorro,
+        observacoes: observacoes,
+        nome_gerente: nomeGerente,
+        executado_por: executadoPor,
+        assinatura: assinatura,
+        criado_por: userName,
+        funcao: userRole,
+        itens: []
+      }).select().single()
+
+      if (socorroData) {
+        const itensComFotos = []
+        for (let i = 0; i < itens.length; i++) {
+          const item = itens[i]
+          if (item.descricao.trim() || item.fotos.length > 0) {
+            const urls = await uploadFotosItem(socorroData.id, i, item.fotos)
+            itensComFotos.push({
+              descricao: item.descricao,
+              local: item.local,
+              fotos: urls,
+              feito: item.feito
+            })
+          }
+        }
+        await supabase.from('socorros').update({ itens: itensComFotos }).eq('id', socorroData.id)
+        setMensagem('Socorro criado com sucesso!')
+      }
+    }
+
+    const todosFeitos = itens.every(item => item.feito && item.fotos.length > 0)
+    if (todosFeitos && nomeGerente && assinatura) {
+      try {
+        await fetch('/api/enviar-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            numero: numeroSocorro,
+            loja: lojas.find(l => l.id === selectedLojaId)?.nome || nomeLoja,
+            gerente: nomeGerente
+          })
+        })
+      } catch (e) {}
     }
 
     setLojaId('')
     setBuscaLoja('')
-    setDescricao('')
-    setFotos([])
-    setNomeGerente('')
-    setAssinatura(null)
     setObservacoes('')
+    setNovaLoja(false)
+    setNomeLoja('')
+    setEnderecoLoja('')
+    setCidadeLoja('')
+    setNomeGerente('')
+    setExecutadoPor('')
+    setAssinatura(null)
+    setItens([{ descricao: '', local: '', fotos: [], feito: false }])
     clearAssinatura()
-    fetchSocorros()
+    await fetchSocorros()
+    setTimeout(() => setMensagem(''), 3000)
   }
 
-  const marcarConcluido = async (id: string) => {
-    await supabase.from('socorro').update({ status: 'concluido' }).eq('id', id)
-    fetchSocorros()
+  const contarFeitos = (s: any) => {
+    if (!s.itens) return 0
+    return s.itens.filter((item: any) => item.feito).length
+  }
+
+  const getStatus = (s: any) => {
+    if (!s.itens || s.itens.length === 0) return 'em_andamento'
+    const todosFeitos = s.itens.every((item: any) => item.feito)
+    return todosFeitos ? 'concluida' : 'em_andamento'
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-100">
       <header className="bg-black text-white px-4 py-3">
         <div className="flex justify-between items-center">
           <a href="/dashboard" className="text-orange-400">← Voltar</a>
-          <div className="flex items-center gap-2">
-            <img src="/logo2.png" alt="" className="h-8" />
-            <h1 className="font-bold">Socorro</h1>
-          </div>
+          <h1 className="font-bold">Socorro / Emergência</h1>
           <div className="w-16"></div>
         </div>
       </header>
 
-      <main className="p-4 max-w-2xl mx-auto">
-        <form onSubmit={addSocorro} className="bg-white rounded-2xl shadow-sm mb-6 p-5 border-l-4 border-red-500">
-          <h2 className="font-semibold mb-4 text-gray-800">🚨 Novo Socorro</h2>
-          
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Loja</label>
-              <input
-                type="text"
-                placeholder="Pesquisar loja..."
-                value={buscaLoja}
-                onChange={(e) => setBuscaLoja(e.target.value)}
-                className="w-full border rounded-xl px-3 py-2 text-sm mb-2"
-              />
-              <select
-                value={lojaId}
-                onChange={(e) => setLojaId(e.target.value)}
-                className="w-full border rounded-xl px-3 py-2 text-sm"
-                required
-              >
-                <option value="">Selecione a loja ({lojasFiltradas.length})</option>
-                {lojasFiltradas.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.nome} - {l.endereco}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <main className="p-4">
+        {mensagem && (
+          <div className="bg-green-100 text-green-700 p-3 rounded-xl mb-4 text-center text-sm">
+            {mensagem}
+          </div>
+        )}
 
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Descrição do problema</label>
-              <textarea
-                placeholder="Descreva o problema..."
-                value={descricao}
-                onChange={(e) => setDescricao(e.target.value)}
-                className="w-full border rounded-xl px-3 py-2 text-sm"
-                rows={3}
-                required
-              />
-            </div>
+        {!socorroAberto ? (
+          <>
+            <form onSubmit={addSocorro} className="bg-white rounded-2xl shadow-sm mb-4 p-4">
+              <h2 className="font-semibold mb-4">{editandoId ? 'Editar Socorro' : 'Novo Socorro / Emergência'}</h2>
 
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Fotos</label>
-              <label className="bg-red-500 text-white px-4 py-2 rounded-xl text-sm cursor-pointer inline-block">
-                📷 Tirar Foto
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handleFoto}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            {fotos.length > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {fotos.map((url, i) => (
-                  <div key={i} className="relative">
-                    <img 
-                      src={url} 
-                      alt="" 
-                      className="w-full h-20 object-cover rounded-lg cursor-pointer"
-                      onClick={() => setFotoAmpliada(url)}
+              <div className="space-y-3">
+                {isAdmin && !editandoId && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={novaLoja}
+                      onChange={(e) => setNovaLoja(e.target.checked)}
+                      className="w-4 h-4"
                     />
-                    <button
-                      type="button"
-                      onClick={() => removeFoto(i)}
-                      className="absolute top-1 right-1 bg-black bg-opacity-50 text-white w-5 h-5 rounded-full text-xs"
+                    <label className="text-sm">Cadastrar nova loja</label>
+                  </div>
+                )}
+
+                {novaLoja && isAdmin && !editandoId ? (
+                  <div className="space-y-2 p-3 bg-orange-50 rounded-xl">
+                    <input
+                      type="text"
+                      placeholder="Nome da loja"
+                      value={nomeLoja}
+                      onChange={(e) => setNomeLoja(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder="Endereço"
+                      value={enderecoLoja}
+                      onChange={(e) => setEnderecoLoja(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Cidade"
+                      value={cidadeLoja}
+                      onChange={(e) => setCidadeLoja(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      placeholder="Pesquisar loja por nome ou endereço..."
+                      value={buscaLoja}
+                      onChange={(e) => setBuscaLoja(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                    <select
+                      value={lojaId}
+                      onChange={(e) => setLojaId(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                      required
                     >
-                      ×
+                      <option value="">Selecione a loja ({lojasFiltradas.length})</option>
+                      {lojasFiltradas.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.nome} - {l.endereco}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+
+                {isAdmin && (
+                  <input
+                    type="text"
+                    placeholder="Quem executou o trabalho"
+                    value={executadoPor}
+                    onChange={(e) => setExecutadoPor(e.target.value)}
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                )}
+
+                <div className="border-t pt-3">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-sm font-medium">Serviços</span>
+                    <button type="button" onClick={addItem} className="text-orange-500 text-sm">
+                      + Adicionar
                     </button>
                   </div>
-                ))}
-              </div>
-            )}
 
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Observações</label>
-              <textarea
-                placeholder="Observações adicionais..."
-                value={observacoes}
-                onChange={(e) => setObservacoes(e.target.value)}
-                className="w-full border rounded-xl px-3 py-2 text-sm"
-                rows={2}
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Nome do gerente/responsável</label>
-              <input
-                type="text"
-                placeholder="Nome do gerente"
-                value={nomeGerente}
-                onChange={(e) => setNomeGerente(e.target.value)}
-                className="w-full border rounded-xl px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Assinatura do gerente</label>
-              <canvas
-                ref={canvasRef}
-                width={280}
-                height={100}
-                className="border rounded-xl bg-white touch-none w-full"
-                onMouseDown={startDrawing}
-                onMouseMove={draw}
-                onMouseUp={stopDrawing}
-                onMouseLeave={stopDrawing}
-                onTouchStart={startDrawing}
-                onTouchMove={draw}
-                onTouchEnd={stopDrawing}
-              />
-              <button type="button" onClick={clearAssinatura} className="text-xs text-gray-400 mt-1">
-                Limpar assinatura
-              </button>
-            </div>
-          </div>
-
-          <button type="submit" className="w-full mt-4 bg-red-500 text-white py-3 rounded-xl font-medium">
-            Registrar Socorro
-          </button>
-        </form>
-
-        <div className="space-y-3">
-          {socorros.map((soc) => (
-            <div key={soc.id} className="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-red-500">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm text-red-500 font-medium">{soc.numero}</p>
-                  <h3 className="font-semibold text-gray-800">{soc.lojas?.nome}</h3>
-                  <p className="text-xs text-gray-400">{soc.lojas?.endereco}</p>
-                  <p className="text-xs text-gray-400">{soc.lojas?.cidade}</p>
-                  <p className="text-sm text-gray-600 mt-2">{soc.descricao}</p>
-                  {soc.observacoes && (
-                    <p className="text-xs text-gray-500 mt-1">Obs: {soc.observacoes}</p>
-                  )}
-                  {soc.nome_gerente && (
-                    <p className="text-xs text-gray-500 mt-1">Gerente: {soc.nome_gerente}</p>
-                  )}
-                  <p className="text-xs text-gray-400 mt-2">
-                    {new Date(soc.created_at).toLocaleString('pt-BR')}
-                  </p>
-                </div>
-                <span className={`text-xs px-2 py-1 rounded-full ${
-                  soc.status === 'concluido' 
-                    ? 'bg-green-100 text-green-600' 
-                    : 'bg-red-100 text-red-600'
-                }`}>
-                  {soc.status === 'concluido' ? 'Concluído' : 'Pendente'}
-                </span>
-              </div>
-              
-              {soc.fotos?.length > 0 && (
-                <div className="mt-3 grid grid-cols-4 gap-2">
-                  {soc.fotos.map((url: string, i: number) => (
-                    <img 
-                      key={i}
-                      src={url} 
-                      alt="" 
-                      className="w-full h-16 object-cover rounded-lg cursor-pointer"
-                      onClick={() => setFotoAmpliada(url)}
-                    />
+                  {itens.map((item, index) => (
+                    <div key={index} className="mb-3 p-3 border rounded-xl">
+                      <div className="flex gap-2 mb-2">
+                        <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm font-medium">
+                          {index + 1}
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="Nome do serviço"
+                          value={item.descricao}
+                          onChange={(e) => updateItem(index, 'descricao', e.target.value)}
+                          className="flex-1 border rounded-lg px-3 py-2 text-sm"
+                        />
+                        {itens.length > 1 && (
+                          <button type="button" onClick={() => removeItem(index)} className="text-red-400">
+                            ×
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Local (ex: Cozinha, Entrada)"
+                        value={item.local}
+                        onChange={(e) => updateItem(index, 'local', e.target.value)}
+                        className="w-full border rounded-lg px-3 py-2 text-sm mb-2"
+                      />
+                      <div className="flex gap-2">
+                        <label className="bg-orange-500 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
+                          📷 Tirar Foto
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={(e) => handleFoto(index, e)}
+                            className="hidden"
+                          />
+                        </label>
+                        <label className="bg-gray-600 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
+                          🖼️ Escolher Fotos
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={(e) => handleFoto(index, e)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                      {item.fotos.length > 0 && (
+                        <div className="mt-2 grid grid-cols-3 gap-2">
+                          {item.fotos.map((url, i) => (
+                            <div key={i} className="relative">
+                              <img 
+                                src={url} 
+                                alt="" 
+                                className="w-full h-20 object-cover rounded-lg"
+                                onClick={() => setFotoAmpliada(url)}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeFoto(index, i)}
+                                className="absolute top-1 right-1 bg-black bg-opacity-50 text-white w-5 h-5 rounded-full text-xs"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={item.feito}
+                          onChange={(e) => updateItem(index, 'feito', e.target.checked)}
+                          disabled={item.fotos.length === 0}
+                          className="w-4 h-4"
+                        />
+                        <span className="text-sm text-gray-500">Feito</span>
+                      </div>
+                    </div>
                   ))}
                 </div>
-              )}
 
-              {soc.assinatura && (
-                <div className="mt-3">
-                  <p className="text-xs text-gray-400">Assinatura:</p>
-                  <img src={soc.assinatura} alt="Assinatura" className="h-12 border rounded" />
+                <textarea
+                  placeholder="Observações"
+                  value={observacoes}
+                  onChange={(e) => setObservacoes(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                  rows={2}
+                />
+
+                <input
+                  type="text"
+                  placeholder="Nome do gerente"
+                  value={nomeGerente}
+                  onChange={(e) => setNomeGerente(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                />
+
+                <div>
+                  <p className="text-sm mb-1">Assinatura</p>
+                  <canvas
+                    ref={canvasRef}
+                    width={280}
+                    height={100}
+                    className="border rounded-lg bg-white touch-none w-full"
+                    onMouseDown={startDrawing}
+                    onMouseMove={draw}
+                    onMouseUp={stopDrawing}
+                    onMouseLeave={stopDrawing}
+                    onTouchStart={startDrawing}
+                    onTouchMove={draw}
+                    onTouchEnd={stopDrawing}
+                  />
+                  <button type="button" onClick={clearAssinatura} className="text-xs text-gray-400 mt-1">
+                    Limpar
+                  </button>
                 </div>
-              )}
+              </div>
 
-              {soc.status !== 'concluido' && (
-                <button
-                  onClick={() => marcarConcluido(soc.id)}
-                  className="mt-3 text-sm text-green-600 font-medium"
+              <button type="submit" className="w-full mt-4 bg-orange-500 text-white py-3 rounded-xl font-medium">
+                {editandoId ? 'Salvar Alterações' : 'Criar Socorro'}
+              </button>
+              {editandoId && (
+                <button 
+                  type="button" 
+                  onClick={() => { setEditandoId(null); setItens([{ descricao: '', local: '', fotos: [], feito: false }]); setLojaId(''); setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); }}
+                  className="w-full mt-2 border py-2 rounded-xl text-sm"
                 >
-                  ✓ Marcar como concluído
+                  Cancelar
                 </button>
               )}
+            </form>
+
+            <div className="mb-4">
+              <input
+                type="text"
+                placeholder="Pesquisar Socorro por número, loja ou endereço..."
+                value={buscaSocorro}
+                onChange={(e) => setBuscaSocorro(e.target.value)}
+                className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
+              />
             </div>
-          ))}
-        </div>
+
+            <div className="space-y-3">
+              {socorrosFiltrados.map((s) => (
+                <div key={s.id} className="bg-white rounded-2xl shadow-sm p-4">
+                  <div className="flex justify-between items-start">
+                    <div onClick={() => setSocorroAberto(s)} className="cursor-pointer flex-1">
+                      <h3 className="font-semibold">{s.numero}</h3>
+                      <p className="text-sm text-gray-500">{s.lojas?.nome}</p>
+                      <p className="text-xs text-gray-400">{s.lojas?.endereco}</p>
+                      {isAdmin && s.criado_por && (
+                        <p className="text-xs text-orange-600 mt-1">Criado por: {s.criado_por}</p>
+                      )}
+                      {isAdmin && s.executado_por && (
+                        <p className="text-xs text-blue-600 mt-1">Executado por: {s.executado_por}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <span className={`text-xs px-2 py-1 rounded-full ${
+                        getStatus(s) === 'concluida' 
+                          ? 'bg-green-100 text-green-600' 
+                          : 'bg-orange-100 text-orange-600'
+                      }`}>
+                        {getStatus(s) === 'concluida' ? 'Concluída' : 'Em andamento'}
+                      </span>
+                      <button onClick={() => editarSocorro(s)} className="text-xs text-blue-500">✏️ Editar</button>
+                      <button onClick={() => gerarPDF(s)} className="text-xs text-orange-500">📄 PDF</button>
+                      {isAdmin && (
+                        <button onClick={() => excluirSocorro(s.id)} className="text-xs text-red-500">🗑️ Excluir</button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-2">
+                    {contarFeitos(s)} de {s.itens?.length || 0} itens feitos
+                  </p>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="bg-white rounded-2xl shadow-sm">
+            <div className="p-4 border-b flex justify-between items-center">
+              <div>
+                <h2 className="font-semibold">{socorroAberto.numero}</h2>
+                <p className="text-sm text-gray-500">{socorroAberto.lojas?.nome}</p>
+                <p className="text-xs text-gray-400">{socorroAberto.lojas?.endereco}</p>
+                {isAdmin && socorroAberto.criado_por && (
+                  <p className="text-xs text-orange-600 mt-1">Criado por: {socorroAberto.criado_por}</p>
+                )}
+                {isAdmin && socorroAberto.executado_por && (
+                  <p className="text-xs text-blue-600 mt-1">Executado por: {socorroAberto.executado_por}</p>
+                )}
+              </div>
+              <button onClick={() => setSocorroAberto(null)} className="text-gray-400 text-2xl">×</button>
+            </div>
+
+            <div className="p-4">
+              <div className="flex items-center gap-2 mb-4">
+                <span className={`text-xs px-2 py-1 rounded-full ${
+                  getStatus(socorroAberto) === 'concluida' 
+                    ? 'bg-green-100 text-green-600' 
+                    : 'bg-orange-100 text-orange-600'
+                }`}>
+                  {getStatus(socorroAberto) === 'concluida' ? 'Concluída' : 'Em andamento'}
+                </span>
+                <span className="text-sm text-gray-500">
+                  {contarFeitos(socorroAberto)} de {socorroAberto.itens?.length || 0} itens feitos
+                </span>
+              </div>
+
+              {socorroAberto.itens?.map((item: any, index: number) => (
+                <div key={index} className="mb-4 p-4 border rounded-xl">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm font-medium">
+                      {index + 1}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex justify-between">
+                        <div>
+                          <h4 className="font-medium">{item.descricao || 'Serviço'}</h4>
+                          <p className="text-xs text-gray-400">{item.local}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input type="checkbox" checked={item.feito} readOnly className="w-5 h-5" />
+                          <span className="text-sm">Feito</span>
+                        </div>
+                      </div>
+
+                      {item.fotos?.length > 0 && (
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          {item.fotos.map((url: string, i: number) => (
+                            <img 
+                              key={i}
+                              src={url} 
+                              alt="" 
+                              className="w-full h-32 object-cover rounded-lg cursor-pointer"
+                              onClick={() => setFotoAmpliada(url)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {socorroAberto.nome_gerente && (
+                <div className="mt-4 p-3 bg-gray-50 rounded-xl">
+                  <p className="text-sm"><strong>Gerente:</strong> {socorroAberto.nome_gerente}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 border-t flex gap-2">
+              <button onClick={() => setSocorroAberto(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
+              <button onClick={() => editarSocorro(socorroAberto)} className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm">Editar</button>
+              <button onClick={() => gerarPDF(socorroAberto)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
+              {isAdmin && (
+                <button onClick={() => excluirSocorro(socorroAberto.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">🗑️</button>
+              )}
+            </div>
+          </div>
+        )}
       </main>
 
       {fotoAmpliada && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50"
-          onClick={() => setFotoAmpliada(null)}
-        >
+        <div className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50" onClick={() => setFotoAmpliada(null)}>
           <img src={fotoAmpliada} alt="" className="max-w-full max-h-full p-4" />
           <button className="absolute top-4 right-4 text-white text-3xl">×</button>
         </div>
