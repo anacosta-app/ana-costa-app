@@ -89,15 +89,15 @@ export default function OrdensPage() {
         ctx.drawImage(img, 0, 0)
 
         const now = new Date()
-        const dataHora = now.toLocaleString('pt-BR')
+        const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
-        ctx.fillRect(10, img.height - 50, 280, 40)
-        ctx.fillStyle = 'white'
-        ctx.font = 'bold 20px Arial'
-        ctx.fillText(dataHora, 20, img.height - 25)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
+        ctx.fillRect(8, img.height - 55, 320, 45)
+        ctx.fillStyle = '#ffffff'
+        ctx.font = 'bold 22px Arial'
+        ctx.fillText(dataHora, 16, img.height - 25)
 
-        canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.9)
+        canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
       }
       img.src = URL.createObjectURL(file)
     })
@@ -202,37 +202,56 @@ export default function OrdensPage() {
   const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
 
-    doc.setFontSize(14)
+    // Marca d'água de fundo
+    doc.setFontSize(60)
+    doc.setTextColor(240, 240, 240)
+    doc.text('ANA COSTA', 105, 150, { align: 'center', angle: 45 })
+
+    // Logo (tenta carregar)
+    try {
+      const logo = await loadImage('/logo.png')
+      doc.addImage(logo, 'PNG', 15, 8, 40, 20)
+    } catch (e) {
+      try {
+        const logo2 = await loadImage('/logo2.png')
+        doc.addImage(logo2, 'PNG', 15, 8, 40, 20)
+      } catch (e2) {}
+    }
+
+    doc.setFontSize(13)
     doc.setTextColor(0)
     doc.setFont('helvetica', 'bold')
-    doc.text('Ana Costa Portas de Aço Manuais e Automáticas', 105, 15, { align: 'center' })
-
+    doc.text('Ana Costa Portas de Aço', 60, 16)
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
-    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 22, { align: 'center' })
-    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 27, { align: 'center' })
-    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 32, { align: 'center' })
+    doc.text('Manuais e Automáticas', 60, 21)
+
+    doc.setFontSize(8)
+    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 30, { align: 'center' })
+    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 35, { align: 'center' })
+    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 40, { align: 'center' })
 
     doc.setDrawColor(0)
     doc.setLineWidth(0.3)
-    doc.line(15, 36, 195, 36)
+    doc.line(15, 44, 195, 44)
 
     doc.setFontSize(16)
     doc.setFont('helvetica', 'bold')
-    doc.text('RELATÓRIO', 105, 46, { align: 'center' })
+    doc.setTextColor(0)
+    doc.text('RELATÓRIO', 105, 54, { align: 'center' })
 
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
-    doc.text(os.lojas?.nome || 'Loja', 15, 58)
+    doc.text(os.lojas?.nome || 'Loja', 15, 66)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 65)
+    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 73)
     if (os.nome_gerente) {
-      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 72)
+      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 80)
     }
 
-    let y = 82
+    let y = 90
     doc.setFont('helvetica', 'bold')
     doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
     y += 8
@@ -243,10 +262,15 @@ export default function OrdensPage() {
       
       if (y > 250) {
         doc.addPage()
+        doc.setFontSize(60)
+        doc.setTextColor(240, 240, 240)
+        doc.text('ANA COSTA', 105, 150, { align: 'center', angle: 45 })
+        doc.setTextColor(0)
         y = 20
       }
 
       doc.setFont('helvetica', 'normal')
+      doc.setTextColor(0)
       doc.text(`- ${item.descricao || 'Serviço'}`, 15, y)
       if (item.local) {
         doc.text(`  Local: ${item.local}`, 20, y + 5)
@@ -256,16 +280,20 @@ export default function OrdensPage() {
 
       if (item.fotos && item.fotos.length > 0) {
         for (let i = 0; i < item.fotos.length; i++) {
-          if (y > 220) {
+          if (y > 210) {
             doc.addPage()
+            doc.setFontSize(60)
+            doc.setTextColor(240, 240, 240)
+            doc.text('ANA COSTA', 105, 150, { align: 'center', angle: 45 })
+            doc.setTextColor(0)
             y = 20
           }
           try {
             const img = await loadImage(item.fotos[i])
-            const imgWidth = 80
+            const imgWidth = 85
             const imgHeight = (img.height * imgWidth) / img.width
-            doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 60))
-            y += Math.min(imgHeight, 60) + 8
+            doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 65))
+            y += Math.min(imgHeight, 65) + 8
           } catch (e) {}
         }
       }
