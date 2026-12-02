@@ -37,7 +37,7 @@ export default function OrdensPage() {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) {
         const role = data.user.user_metadata?.funcao || 'funcionario'
-        const nome = data.user.user_metadata?.nome || data.user.email || 'Usuário'
+        const nome = data.user.user_metadata?.nome || data.user.email?.split('@')[0] || 'Usuário'
         setUserRole(role)
         setUserName(nome)
         fetchOrdens(role, nome)
@@ -288,11 +288,8 @@ export default function OrdensPage() {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
     doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 67)
-    if (os.nome_gerente) {
-      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 74)
-    }
 
-    let y = 84
+    let y = 78
     doc.setFont('helvetica', 'bold')
     doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
     y += 8
@@ -328,7 +325,9 @@ export default function OrdensPage() {
             const imgHeight = (img.height * imgWidth) / img.width
             doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 60))
             y += Math.min(imgHeight, 60) + 6
-          } catch (e) {}
+          } catch (e) {
+            console.log('Erro foto', e)
+          }
         }
       }
     }
@@ -353,22 +352,23 @@ export default function OrdensPage() {
       y = 20
     }
 
-    y += 8
-    doc.setFont('helvetica', 'bold')
-    const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
-    doc.text(dataFormatada, 15, y)
-
-    if (os.nome_gerente) {
-      y += 7
-      doc.text(os.nome_gerente.toUpperCase(), 15, y)
-    }
-
+    y += 10
     if (os.assinatura) {
-      y += 4
       try {
-        doc.addImage(os.assinatura, 'PNG', 15, y, 45, 20)
+        doc.addImage(os.assinatura, 'PNG', 15, y, 50, 25)
+        y += 28
       } catch (e) {}
     }
+
+    if (os.nome_gerente) {
+      doc.setFont('helvetica', 'bold')
+      doc.text(`Gerente: ${os.nome_gerente}`, 15, y)
+      y += 6
+    }
+
+    doc.setFont('helvetica', 'normal')
+    const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
+    doc.text(dataFormatada, 15, y)
 
     doc.save(`${os.numero}.pdf`)
   }
@@ -380,12 +380,14 @@ export default function OrdensPage() {
         const response = await fetch(fotos[i])
         const blob = await response.blob()
         const fileName = `${osId}/item${itemIndex}-${Date.now()}-${i}.jpg`
-        const { data } = await supabase.storage.from('fotos-os').upload(fileName, blob)
-        if (data) {
+        const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true })
+        if (data && !error) {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
           urls.push(urlData.publicUrl)
         }
-      } catch (e) {}
+      } catch (e) {
+        console.log('Erro upload', e)
+      }
     }
     return urls
   }
@@ -748,7 +750,7 @@ export default function OrdensPage() {
                       <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
                       <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
                       {isAdmin && os.criado_por && (
-                        <p className="text-xs text-orange-600 mt-1">Criado por: {os.criado_por} ({os.funcao})</p>
+                        <p className="text-xs text-orange-600 mt-1">Criado por: {os.criado_por}</p>
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-2">
@@ -781,7 +783,7 @@ export default function OrdensPage() {
                 <p className="text-sm text-gray-500">{osAberta.lojas?.nome}</p>
                 <p className="text-xs text-gray-400">{osAberta.lojas?.endereco}</p>
                 {isAdmin && osAberta.criado_por && (
-                  <p className="text-xs text-orange-600 mt-1">Criado por: {osAberta.criado_por} ({osAberta.funcao})</p>
+                  <p className="text-xs text-orange-600 mt-1">Criado por: {osAberta.criado_por}</p>
                 )}
               </div>
               <button onClick={() => setOsAberta(null)} className="text-gray-400 text-2xl">×</button>
