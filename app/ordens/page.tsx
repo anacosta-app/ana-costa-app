@@ -202,48 +202,42 @@ export default function OrdensPage() {
   const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
 
-    try {
-      const logoImg = new Image()
-      logoImg.crossOrigin = 'anonymous'
-      logoImg.src = '/logo2.png'
-      await new Promise((resolve) => {
-        logoImg.onload = resolve
-        logoImg.onerror = resolve
-      })
-      doc.addImage(logoImg, 'PNG', 10, 10, 50, 25)
-    } catch (e) {}
-
-    doc.setFontSize(18)
-    doc.setTextColor(255, 102, 0)
-    doc.text('ANA COSTA', 70, 20)
-    doc.setFontSize(10)
-    doc.setTextColor(100)
-    doc.text('Portas de Aço', 70, 28)
-
-    doc.setDrawColor(255, 102, 0)
-    doc.setLineWidth(0.5)
-    doc.line(10, 40, 200, 40)
-
     doc.setFontSize(14)
     doc.setTextColor(0)
-    doc.text(`Ordem de Serviço: ${os.numero}`, 10, 50)
+    doc.setFont('helvetica', 'bold')
+    doc.text('Ana Costa Portas de Aço Manuais e Automáticas', 105, 15, { align: 'center' })
 
+    doc.setFontSize(9)
+    doc.setFont('helvetica', 'normal')
+    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 22, { align: 'center' })
+    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 27, { align: 'center' })
+    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 32, { align: 'center' })
+
+    doc.setDrawColor(0)
+    doc.setLineWidth(0.3)
+    doc.line(15, 36, 195, 36)
+
+    doc.setFontSize(16)
+    doc.setFont('helvetica', 'bold')
+    doc.text('RELATÓRIO', 105, 46, { align: 'center' })
+
+    doc.setFontSize(11)
+    doc.setFont('helvetica', 'bold')
+    doc.text(os.lojas?.nome || 'Loja', 15, 58)
+
+    doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.setTextColor(80)
-    doc.text(`Data: ${new Date(os.created_at).toLocaleDateString('pt-BR')}`, 10, 58)
-    doc.text(`Loja: ${os.lojas?.nome || ''}`, 10, 65)
-    doc.text(`Endereço: ${os.lojas?.endereco || ''}`, 10, 72)
-
+    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 65)
     if (os.nome_gerente) {
-      doc.text(`Gerente: ${os.nome_gerente}`, 10, 79)
+      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 72)
     }
 
-    let y = 90
-    doc.setFontSize(12)
-    doc.setTextColor(0)
-    doc.text('Serviços:', 10, y)
+    let y = 82
+    doc.setFont('helvetica', 'bold')
+    doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
     y += 8
 
+    doc.setFont('helvetica', 'normal')
     for (let index = 0; index < (os.itens?.length || 0); index++) {
       const item = os.itens[index]
       
@@ -252,71 +246,65 @@ export default function OrdensPage() {
         y = 20
       }
 
-      doc.setFontSize(10)
-      doc.setTextColor(0)
-      doc.text(`${index + 1}. ${item.descricao || 'Serviço'}`, 15, y)
+      doc.setFont('helvetica', 'normal')
+      doc.text(`- ${item.descricao || 'Serviço'}`, 15, y)
       if (item.local) {
-        doc.setTextColor(100)
-        doc.text(`   Local: ${item.local}`, 15, y + 5)
+        doc.text(`  Local: ${item.local}`, 20, y + 5)
         y += 5
       }
-      doc.setTextColor(item.feito ? 0 : 150)
-      doc.text(`   Status: ${item.feito ? 'Concluído' : 'Pendente'}`, 15, y + 5)
-      y += 10
+      y += 8
 
       if (item.fotos && item.fotos.length > 0) {
         for (let i = 0; i < item.fotos.length; i++) {
-          if (y > 240) {
+          if (y > 220) {
             doc.addPage()
             y = 20
           }
           try {
             const img = await loadImage(item.fotos[i])
-            const imgWidth = 60
+            const imgWidth = 80
             const imgHeight = (img.height * imgWidth) / img.width
-            doc.addImage(img, 'JPEG', 20, y, imgWidth, Math.min(imgHeight, 50))
-            y += Math.min(imgHeight, 50) + 5
-          } catch (e) {
-            console.log('Erro ao carregar foto')
-          }
+            doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 60))
+            y += Math.min(imgHeight, 60) + 8
+          } catch (e) {}
         }
       }
-      y += 5
     }
 
     if (os.observacoes) {
-      if (y > 250) {
-        doc.addPage()
-        y = 20
-      }
-      y += 5
-      doc.setFontSize(12)
-      doc.setTextColor(0)
-      doc.text('Observações:', 10, y)
-      doc.setFontSize(10)
-      doc.setTextColor(80)
-      doc.text(os.observacoes, 10, y + 8)
-      y += 15
-    }
-
-    if (os.assinatura) {
       if (y > 240) {
         doc.addPage()
         y = 20
       }
       y += 5
-      doc.setFontSize(10)
-      doc.setTextColor(0)
-      doc.text('Assinatura:', 10, y)
-      try {
-        doc.addImage(os.assinatura, 'PNG', 10, y + 5, 50, 25)
-      } catch (e) {}
+      doc.setFont('helvetica', 'bold')
+      doc.text('Observações:', 15, y)
+      doc.setFont('helvetica', 'normal')
+      doc.text(os.observacoes, 15, y + 6)
+      y += 15
     }
 
-    doc.setFontSize(8)
-    doc.setTextColor(150)
-    doc.text('Ana Costa Portas de Aço - (13) 99627-1683', 10, 285)
-    doc.text('Rua João Maria Horta, 30 - São Vicente/SP', 10, 290)
+    if (y > 250) {
+      doc.addPage()
+      y = 20
+    }
+
+    y += 10
+    doc.setFont('helvetica', 'bold')
+    const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
+    doc.text(dataFormatada, 15, y)
+
+    if (os.nome_gerente) {
+      y += 8
+      doc.text(os.nome_gerente.toUpperCase(), 15, y)
+    }
+
+    if (os.assinatura) {
+      y += 5
+      try {
+        doc.addImage(os.assinatura, 'PNG', 15, y, 50, 25)
+      } catch (e) {}
+    }
 
     doc.save(`${os.numero}.pdf`)
   }
