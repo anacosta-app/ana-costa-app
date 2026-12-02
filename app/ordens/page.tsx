@@ -24,6 +24,7 @@ export default function OrdensPage() {
   const [cidadeLoja, setCidadeLoja] = useState('')
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null)
   const [nomeGerente, setNomeGerente] = useState('')
+  const [executadoPor, setExecutadoPor] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
   const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', local: '', fotos: [], feito: false }])
   const [osAberta, setOsAberta] = useState<any | null>(null)
@@ -218,6 +219,7 @@ export default function OrdensPage() {
     setLojaId(os.loja_id || '')
     setObservacoes(os.observacoes || '')
     setNomeGerente(os.nome_gerente || '')
+    setExecutadoPor(os.executado_por || '')
     setAssinatura(os.assinatura || null)
     setItens(os.itens?.length > 0 ? os.itens : [{ descricao: '', local: '', fotos: [], feito: false }])
     setOsAberta(null)
@@ -440,6 +442,7 @@ export default function OrdensPage() {
         loja_id: selectedLojaId,
         observacoes: observacoes,
         nome_gerente: nomeGerente,
+        executado_por: executadoPor,
         assinatura: assinatura,
         itens: itensComFotos
       }).eq('id', editandoId)
@@ -455,6 +458,7 @@ export default function OrdensPage() {
         numero: numeroOS,
         observacoes: observacoes,
         nome_gerente: nomeGerente,
+        executado_por: executadoPor,
         assinatura: assinatura,
         criado_por: userName,
         funcao: userRole,
@@ -503,6 +507,7 @@ export default function OrdensPage() {
     setEnderecoLoja('')
     setCidadeLoja('')
     setNomeGerente('')
+    setExecutadoPor('')
     setAssinatura(null)
     setItens([{ descricao: '', local: '', fotos: [], feito: false }])
     clearAssinatura()
@@ -604,6 +609,16 @@ export default function OrdensPage() {
                       ))}
                     </select>
                   </>
+                )}
+
+                {isAdmin && (
+                  <input
+                    type="text"
+                    placeholder="Quem executou o trabalho"
+                    value={executadoPor}
+                    onChange={(e) => setExecutadoPor(e.target.value)}
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
                 )}
 
                 <div className="border-t pt-3">
@@ -740,7 +755,7 @@ export default function OrdensPage() {
               {editandoId && (
                 <button 
                   type="button" 
-                  onClick={() => { setEditandoId(null); setItens([{ descricao: '', local: '', fotos: [], feito: false }]); setLojaId(''); setObservacoes(''); setNomeGerente(''); }}
+                  onClick={() => { setEditandoId(null); setItens([{ descricao: '', local: '', fotos: [], feito: false }]); setLojaId(''); setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); }}
                   className="w-full mt-2 border py-2 rounded-xl text-sm"
                 >
                   Cancelar
@@ -768,6 +783,9 @@ export default function OrdensPage() {
                       <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
                       {isAdmin && os.criado_por && (
                         <p className="text-xs text-orange-600 mt-1">Criado por: {os.criado_por}</p>
+                      )}
+                      {isAdmin && os.executado_por && (
+                        <p className="text-xs text-blue-600 mt-1">Executado por: {os.executado_por}</p>
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-2">
@@ -801,6 +819,9 @@ export default function OrdensPage() {
                 <p className="text-xs text-gray-400">{osAberta.lojas?.endereco}</p>
                 {isAdmin && osAberta.criado_por && (
                   <p className="text-xs text-orange-600 mt-1">Criado por: {osAberta.criado_por}</p>
+                )}
+                {isAdmin && osAberta.executado_por && (
+                  <p className="text-xs text-blue-600 mt-1">Executado por: {osAberta.executado_por}</p>
                 )}
               </div>
               <button onClick={() => setOsAberta(null)} className="text-gray-400 text-2xl">×</button>
