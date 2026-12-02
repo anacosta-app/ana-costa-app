@@ -27,6 +27,7 @@ export default function OrdensPage() {
   const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', local: '', fotos: [], feito: false }])
   const [osAberta, setOsAberta] = useState<any | null>(null)
   const [userRole, setUserRole] = useState('')
+  const [userName, setUserName] = useState('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
@@ -37,6 +38,7 @@ export default function OrdensPage() {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) {
         setUserRole(data.user.user_metadata?.funcao || 'funcionario')
+        setUserName(data.user.user_metadata?.nome || data.user.email || 'Usuário')
       }
     })
   }, [])
@@ -424,6 +426,8 @@ export default function OrdensPage() {
         observacoes: observacoes,
         nome_gerente: nomeGerente,
         assinatura: assinatura,
+        criado_por: userName,
+        funcao: userRole,
         itens: []
       }).select().single()
 
@@ -714,6 +718,9 @@ export default function OrdensPage() {
                       <h3 className="font-semibold">{os.numero}</h3>
                       <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
                       <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
+                      {isAdmin && os.criado_por && (
+                        <p className="text-xs text-orange-600 mt-1">Criado por: {os.criado_por} ({os.funcao})</p>
+                      )}
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <span className={`text-xs px-2 py-1 rounded-full ${
@@ -744,6 +751,9 @@ export default function OrdensPage() {
                 <h2 className="font-semibold">{osAberta.numero}</h2>
                 <p className="text-sm text-gray-500">{osAberta.lojas?.nome}</p>
                 <p className="text-xs text-gray-400">{osAberta.lojas?.endereco}</p>
+                {isAdmin && osAberta.criado_por && (
+                  <p className="text-xs text-orange-600 mt-1">Criado por: {osAberta.criado_por} ({osAberta.funcao})</p>
+                )}
               </div>
               <button onClick={() => setOsAberta(null)} className="text-gray-400 text-2xl">×</button>
             </div>
