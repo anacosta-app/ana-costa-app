@@ -293,6 +293,7 @@ export default function OrdensPage() {
   const addOrdem = async (e: React.FormEvent) => {
     e.preventDefault()
     let selectedLojaId = lojaId
+    let numeroOS = ''
 
     if (novaLoja && nomeLoja && isAdmin) {
       const { data } = await supabase.from('lojas').insert({
@@ -327,13 +328,14 @@ export default function OrdensPage() {
         itens: itensComFotos
       }).eq('id', editandoId)
 
+      numeroOS = ordens.find(o => o.id === editandoId)?.numero || ''
       setEditandoId(null)
     } else {
-      const numero = 'OS-' + Date.now().toString().slice(-6)
+      numeroOS = 'OS-' + Date.now().toString().slice(-6)
 
       const { data: osData } = await supabase.from('ordens_servico').insert({ 
         loja_id: selectedLojaId, 
-        numero: numero,
+        numero: numeroOS,
         observacoes: observacoes,
         nome_gerente: nomeGerente,
         assinatura: assinatura,
@@ -358,6 +360,23 @@ export default function OrdensPage() {
       }
     }
 
+    const todosFeitos = itens.every(item => item.feito && item.fotos.length > 0)
+    if (todosFeitos && nomeGerente && assinatura) {
+      try {
+        await fetch('/api/enviar-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            numero: numeroOS,
+            loja: lojas.find(l => l.id === selectedLojaId)?.nome || nomeLoja,
+            gerente: nomeGerente
+          })
+        })
+      } catch (e) {
+        console.log('Erro ao enviar email')
+      }
+    }
+
     setLojaId('')
     setBuscaLoja('')
     setObservacoes('')
@@ -375,6 +394,12 @@ export default function OrdensPage() {
   const contarFeitos = (os: any) => {
     if (!os.itens) return 0
     return os.itens.filter((item: any) => item.feito).length
+  }
+
+  const getStatus = (os: any) => {
+    if (!os.itens || os.itens.length === 0) return 'em_andamento'
+    const todosFeitos = os.itens.every((item: any) => item.feito)
+    return todosFeitos ? 'concluida' : 'em_andamento'
   }
 
   return (
@@ -612,11 +637,11 @@ export default function OrdensPage() {
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <span className={`text-xs px-2 py-1 rounded-full ${
-                        os.status === 'concluida' 
+                        getStatus(os) === 'concluida' 
                           ? 'bg-green-100 text-green-600' 
                           : 'bg-orange-100 text-orange-600'
                       }`}>
-                        {os.status === 'concluida' ? 'Concluída' : 'Em andamento'}
+                        {getStatus(os) === 'concluida' ? 'Concluída' : 'Em andamento'}
                       </span>
                       <button
                         onClick={() => editarOS(os)}
@@ -653,11 +678,11 @@ export default function OrdensPage() {
             <div className="p-4">
               <div className="flex items-center gap-2 mb-4">
                 <span className={`text-xs px-2 py-1 rounded-full ${
-                  osAberta.status === 'concluida' 
+                  getStatus(osAberta) === 'concluida' 
                     ? 'bg-green-100 text-green-600' 
                     : 'bg-orange-100 text-orange-600'
                 }`}>
-                  {osAberta.status === 'concluida' ? 'Concluída' : 'Em andamento'}
+                  {getStatus(osAberta) === 'concluida' ? 'Concluída' : 'Em andamento'}
                 </span>
                 <span className="text-sm text-gray-500">
                   {contarFeitos(osAberta)} de {osAberta.itens?.length || 0} itens feitos
