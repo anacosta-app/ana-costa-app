@@ -1,22 +1,27 @@
 import { NextResponse } from 'next/server'
 
 export async function POST(request: Request) {
-  const { numero, loja, email } = await request.json()
-  
-  const res = await fetch('https://api.resend.com/emails', {
+  const { numero, loja, gerente } = await request.json()
+
+  await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`
     },
     body: JSON.stringify({
       from: 'Ana Costa <onboarding@resend.dev>',
-      to: email || 'portasdeacoanacosta@gmail.com',
-      subject: `OS ${numero} - ${loja}`,
-      html: `<h2>Nova Ordem de Serviço</h2><p>Número: ${numero}</p><p>Loja: ${loja}</p><p>Acesse o app para ver os detalhes.</p>`
+      to: 'portasdeacoanacosta@gmail.com',
+      subject: `OS Concluída - ${numero}`,
+      html: `
+        <h2>Ordem de Serviço Concluída</h2>
+        <p><strong>Número:</strong> ${numero}</p>
+        <p><strong>Loja:</strong> ${loja}</p>
+        <p><strong>Gerente:</strong> ${gerente}</p>
+        <p>A OS foi concluída e está disponível no app.</p>
+      `
     })
   })
-  
-  const data = await res.json()
-  return NextResponse.json(data)
+
+  return NextResponse.json({ ok: true })
 }
