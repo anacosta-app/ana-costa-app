@@ -32,6 +32,7 @@ export default function OrdensPage() {
   const [userName, setUserName] = useState('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [mensagem, setMensagem] = useState('')
+  const [salvando, setSalvando] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
 
@@ -403,6 +404,7 @@ export default function OrdensPage() {
 
   const addOrdem = async (e: React.FormEvent) => {
     e.preventDefault()
+    setSalvando(true)
     setMensagem('Salvando...')
     let selectedLojaId = lojaId
     let numeroOS = ''
@@ -419,6 +421,7 @@ export default function OrdensPage() {
 
     if (!selectedLojaId && !novaLoja) {
       setMensagem('Selecione uma loja')
+      setSalvando(false)
       setTimeout(() => setMensagem(''), 3000)
       return
     }
@@ -512,6 +515,7 @@ export default function OrdensPage() {
     setItens([{ descricao: '', local: '', fotos: [], feito: false }])
     clearAssinatura()
     await fetchOrdens()
+    setSalvando(false)
     setTimeout(() => setMensagem(''), 3000)
   }
 
@@ -749,8 +753,8 @@ export default function OrdensPage() {
                 </div>
               </div>
 
-              <button type="submit" className="w-full mt-4 bg-orange-500 text-white py-3 rounded-xl font-medium">
-                {editandoId ? 'Salvar Alterações' : 'Criar OS'}
+              <button type="submit" disabled={salvando} className="w-full mt-4 bg-orange-500 text-white py-3 rounded-xl font-medium disabled:opacity-50">
+                {salvando ? 'Salvando...' : editandoId ? 'Salvar Alterações' : 'Criar OS'}
               </button>
               {editandoId && (
                 <button 
