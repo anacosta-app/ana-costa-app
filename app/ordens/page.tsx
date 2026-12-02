@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 
 export default function Ordens() {
-  const [lojas, setLojas] = useState([])
+  const [lojas, setLojas] = useState<any[]>([])
   const [lojaId, setLojaId] = useState('')
-  const [servicos, setServicos] = useState([{ descricao: '', fotos: [], feito: false }])
+  const [servicos, setServicos] = useState<any[]>([{ descricao: '', fotos: [], feito: false }])
   const [nomeGerente, setNomeGerente] = useState('')
 
   useEffect(() => {
@@ -22,20 +22,20 @@ export default function Ordens() {
     setServicos([...servicos, { descricao: '', fotos: [], feito: false }])
   }
 
-  function updateServico(index, field, value) {
+  function updateServico(index: number, field: string, value: any) {
     const novos = [...servicos]
     novos[index][field] = value
     setServicos(novos)
   }
 
-  function addFotos(index, e) {
+  function addFotos(index: number, e: any) {
     const files = Array.from(e.target.files)
-    files.forEach(file => {
+    files.forEach((file: any) => {
       const reader = new FileReader()
       reader.onload = (ev) => {
         setServicos(prev => {
           const novos = [...prev]
-          novos[index].fotos.push({ url: ev.target.result, file })
+          novos[index].fotos.push({ url: ev.target?.result, file })
           return novos
         })
       }
@@ -43,7 +43,7 @@ export default function Ordens() {
     })
   }
 
-  function deletarFoto(servicoIndex, fotoIndex) {
+  function deletarFoto(servicoIndex: number, fotoIndex: number) {
     const novos = [...servicos]
     novos[servicoIndex].fotos.splice(fotoIndex, 1)
     setServicos(novos)
@@ -59,10 +59,10 @@ export default function Ordens() {
       
       <select value={lojaId} onChange={(e) => setLojaId(e.target.value)} className="w-full p-2 border mb-4">
         <option value="">Selecione a loja</option>
-        {lojas.map(l => <option key={l.id} value={l.id}>{l.nome} - {l.endereco}</option>)}
+        {lojas.map((l: any) => <option key={l.id} value={l.id}>{l.nome} - {l.endereco}</option>)}
       </select>
 
-      {servicos.map((s, i) => (
+      {servicos.map((s: any, i: number) => (
         <div key={i} className="border p-3 mb-4">
           <input 
             placeholder="Descrição do serviço" 
@@ -81,7 +81,7 @@ export default function Ordens() {
           />
           
           <div className="flex flex-wrap gap-2">
-            {s.fotos.map((foto, fi) => (
+            {s.fotos.map((foto: any, fi: number) => (
               <div key={fi} className="relative">
                 <img src={foto.url} className="w-24 h-24 object-cover" />
                 <button 
