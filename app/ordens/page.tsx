@@ -11,12 +11,12 @@ interface ItemServico {
   feito: boolean
 }
 
-export default function OrdensPage() {
-  const [ordens, setOrdens] = useState<any[]>([])
+export default function SocorroPage() {
+  const [socorros, setSocorros] = useState<any[]>([])
   const [lojas, setLojas] = useState<any[]>([])
   const [lojaId, setLojaId] = useState('')
   const [buscaLoja, setBuscaLoja] = useState('')
-  const [buscaOS, setBuscaOS] = useState('')
+  const [buscaSocorro, setBuscaSocorro] = useState('')
   const [observacoes, setObservacoes] = useState('')
   const [novaLoja, setNovaLoja] = useState(false)
   const [nomeLoja, setNomeLoja] = useState('')
@@ -27,7 +27,7 @@ export default function OrdensPage() {
   const [executadoPor, setExecutadoPor] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
   const [itens, setItens] = useState<ItemServico[]>([{ descricao: '', local: '', fotos: [], feito: false }])
-  const [osAberta, setOsAberta] = useState<any | null>(null)
+  const [socorroAberto, setSocorroAberto] = useState<any | null>(null)
   const [userRole, setUserRole] = useState('')
   const [userName, setUserName] = useState('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
@@ -43,7 +43,7 @@ export default function OrdensPage() {
         const nome = data.user.user_metadata?.nome || data.user.email?.split('@')[0] || 'Usuário'
         setUserRole(role)
         setUserName(nome)
-        fetchOrdens(role, nome)
+        fetchSocorros(role, nome)
       }
     })
     fetchLojas()
@@ -54,13 +54,13 @@ export default function OrdensPage() {
     setLojas(data || [])
   }
 
-  const fetchOrdens = async (role?: string, nome?: string) => {
+  const fetchSocorros = async (role?: string, nome?: string) => {
     const currentRole = role || userRole
     const currentNome = nome || userName
     const isAdmin = currentRole === 'ceo' || currentRole === 'gerente'
 
     let query = supabase
-      .from('ordens_servico')
+      .from('socorros')
       .select('*, lojas(nome, endereco, cidade)')
       .order('created_at', { ascending: false })
 
@@ -69,7 +69,7 @@ export default function OrdensPage() {
     }
 
     const { data } = await query
-    setOrdens(data || [])
+    setSocorros(data || [])
   }
 
   const lojasFiltradas = lojas.filter(l => 
@@ -77,10 +77,10 @@ export default function OrdensPage() {
     l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
   )
 
-  const ordensFiltradas = ordens.filter(os => 
-    os.numero?.toLowerCase().includes(buscaOS.toLowerCase()) ||
-    os.lojas?.nome?.toLowerCase().includes(buscaOS.toLowerCase()) ||
-    os.lojas?.endereco?.toLowerCase().includes(buscaOS.toLowerCase())
+  const socorrosFiltrados = socorros.filter(s => 
+    s.numero?.toLowerCase().includes(buscaSocorro.toLowerCase()) ||
+    s.lojas?.nome?.toLowerCase().includes(buscaSocorro.toLowerCase()) ||
+    s.lojas?.endereco?.toLowerCase().includes(buscaSocorro.toLowerCase())
   )
 
   const isAdmin = userRole === 'ceo' || userRole === 'gerente'
@@ -215,24 +215,24 @@ export default function OrdensPage() {
     }
   }
 
-  const editarOS = (os: any) => {
-    setEditandoId(os.id)
-    setLojaId(os.loja_id || '')
-    setObservacoes(os.observacoes || '')
-    setNomeGerente(os.nome_gerente || '')
-    setExecutadoPor(os.executado_por || '')
-    setAssinatura(os.assinatura || null)
-    setItens(os.itens?.length > 0 ? os.itens : [{ descricao: '', local: '', fotos: [], feito: false }])
-    setOsAberta(null)
+  const editarSocorro = (s: any) => {
+    setEditandoId(s.id)
+    setLojaId(s.loja_id || '')
+    setObservacoes(s.observacoes || '')
+    setNomeGerente(s.nome_gerente || '')
+    setExecutadoPor(s.executado_por || '')
+    setAssinatura(s.assinatura || null)
+    setItens(s.itens?.length > 0 ? s.itens : [{ descricao: '', local: '', fotos: [], feito: false }])
+    setSocorroAberto(null)
     window.scrollTo(0, 0)
   }
 
-  const excluirOS = async (id: string) => {
+  const excluirSocorro = async (id: string) => {
     if (!isAdmin) return
-    if (confirm('Tem certeza que deseja excluir esta OS?')) {
-      await supabase.from('ordens_servico').delete().eq('id', id)
-      fetchOrdens()
-      if (osAberta?.id === id) setOsAberta(null)
+    if (confirm('Tem certeza que deseja excluir este Socorro?')) {
+      await supabase.from('socorros').delete().eq('id', id)
+      fetchSocorros()
+      if (socorroAberto?.id === id) setSocorroAberto(null)
     }
   }
 
@@ -262,7 +262,7 @@ export default function OrdensPage() {
     } catch (e) {}
   }
 
-  const gerarPDF = async (os: any) => {
+  const gerarPDF = async (s: any) => {
     const doc = new jsPDF()
 
     await addLogoWatermark(doc)
@@ -289,28 +289,28 @@ export default function OrdensPage() {
 
     doc.setFontSize(15)
     doc.setFont('helvetica', 'bold')
-    doc.text('RELATÓRIO', 105, 48, { align: 'center' })
+    doc.text('SOCORRO / EMERGÊNCIA', 105, 48, { align: 'center' })
 
     doc.setFontSize(10)
     doc.setFont('helvetica', 'normal')
-    doc.text(`Nº ${os.numero}`, 105, 55, { align: 'center' })
+    doc.text(`Nº ${s.numero}`, 105, 55, { align: 'center' })
 
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
-    doc.text(os.lojas?.nome || 'Loja', 15, 68)
+    doc.text(s.lojas?.nome || 'Loja', 15, 68)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 75)
+    doc.text(`situada na ${s.lojas?.endereco || ''}`, 15, 75)
 
     let y = 86
     doc.setFont('helvetica', 'bold')
-    doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
+    doc.text('Serviço de emergência especificamente descrito para:', 15, y)
     y += 8
 
     doc.setFont('helvetica', 'normal')
-    for (let index = 0; index < (os.itens?.length || 0); index++) {
-      const item = os.itens[index]
+    for (let index = 0; index < (s.itens?.length || 0); index++) {
+      const item = s.itens[index]
       
       if (y > 250) {
         doc.addPage()
@@ -344,7 +344,7 @@ export default function OrdensPage() {
       }
     }
 
-    if (os.observacoes) {
+    if (s.observacoes) {
       if (y > 240) {
         doc.addPage()
         await addLogoWatermark(doc)
@@ -354,7 +354,7 @@ export default function OrdensPage() {
       doc.setFont('helvetica', 'bold')
       doc.text('Observações:', 15, y)
       doc.setFont('helvetica', 'normal')
-      doc.text(os.observacoes, 15, y + 6)
+      doc.text(s.observacoes, 15, y + 6)
       y += 12
     }
 
@@ -365,27 +365,27 @@ export default function OrdensPage() {
     }
 
     y += 10
-    if (os.assinatura) {
+    if (s.assinatura) {
       try {
-        doc.addImage(os.assinatura, 'PNG', 15, y, 50, 25)
+        doc.addImage(s.assinatura, 'PNG', 15, y, 50, 25)
         y += 28
       } catch (e) {}
     }
 
-    if (os.nome_gerente) {
+    if (s.nome_gerente) {
       doc.setFont('helvetica', 'bold')
-      doc.text(`Gerente: ${os.nome_gerente}`, 15, y)
+      doc.text(`Gerente: ${s.nome_gerente}`, 15, y)
       y += 6
     }
 
     doc.setFont('helvetica', 'normal')
-    const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
+    const dataFormatada = new Date(s.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
     doc.text(dataFormatada, 15, y)
 
-    doc.save(`${os.numero}.pdf`)
+    doc.save(`${s.numero}.pdf`)
   }
 
-  const uploadFotosItem = async (osId: string, itemIndex: number, fotos: string[]) => {
+  const uploadFotosItem = async (socorroId: string, itemIndex: number, fotos: string[]) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
       try {
@@ -395,7 +395,7 @@ export default function OrdensPage() {
         }
         const response = await fetch(fotos[i])
         const blob = await response.blob()
-        const fileName = `${osId}/item${itemIndex}-${Date.now()}-${i}.jpg`
+        const fileName = `${socorroId}/item${itemIndex}-${Date.now()}-${i}.jpg`
         const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true, contentType: 'image/jpeg' })
         if (data && !error) {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
@@ -406,7 +406,7 @@ export default function OrdensPage() {
     return urls
   }
 
-  const addOrdem = async (e: React.FormEvent) => {
+  const addSocorro = async (e: React.FormEvent) => {
     e.preventDefault()
     setSalvando(true)
     setMensagem('Salvando...')
@@ -443,7 +443,7 @@ export default function OrdensPage() {
           })
         }
 
-        await supabase.from('ordens_servico').update({
+        await supabase.from('socorros').update({
           loja_id: selectedLojaId,
           observacoes: observacoes,
           nome_gerente: nomeGerente,
@@ -453,13 +453,13 @@ export default function OrdensPage() {
         }).eq('id', editandoId)
 
         setEditandoId(null)
-        setMensagem('OS atualizada com sucesso!')
+        setMensagem('Socorro atualizado com sucesso!')
       } else {
-        const numeroOS = 'OS-' + Date.now().toString().slice(-6)
+        const numeroSocorro = 'SOC-' + Date.now().toString().slice(-6)
 
-        const { data: osData, error: insertError } = await supabase.from('ordens_servico').insert({ 
+        const { data: socorroData, error: insertError } = await supabase.from('socorros').insert({ 
           loja_id: selectedLojaId, 
-          numero: numeroOS,
+          numero: numeroSocorro,
           observacoes: observacoes,
           nome_gerente: nomeGerente,
           executado_por: executadoPor,
@@ -471,12 +471,12 @@ export default function OrdensPage() {
 
         if (insertError) throw insertError
 
-        if (osData) {
+        if (socorroData) {
           const itensComFotos = []
           for (let i = 0; i < itens.length; i++) {
             const item = itens[i]
             if (item.descricao.trim() || item.fotos.length > 0) {
-              const urls = await uploadFotosItem(osData.id, i, item.fotos)
+              const urls = await uploadFotosItem(socorroData.id, i, item.fotos)
               itensComFotos.push({
                 descricao: item.descricao,
                 local: item.local,
@@ -485,8 +485,8 @@ export default function OrdensPage() {
               })
             }
           }
-          await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id)
-          setMensagem('OS criada com sucesso!')
+          await supabase.from('socorros').update({ itens: itensComFotos }).eq('id', socorroData.id)
+          setMensagem('Socorro criado com sucesso!')
         }
       }
 
@@ -502,7 +502,7 @@ export default function OrdensPage() {
       setAssinatura(null)
       setItens([{ descricao: '', local: '', fotos: [], feito: false }])
       clearAssinatura()
-      await fetchOrdens()
+      await fetchSocorros()
     } catch (err) {
       console.error(err)
       setMensagem('Erro ao salvar. Tente novamente.')
@@ -512,14 +512,14 @@ export default function OrdensPage() {
     }
   }
 
-  const contarFeitos = (os: any) => {
-    if (!os.itens) return 0
-    return os.itens.filter((item: any) => item.feito).length
+  const contarFeitos = (s: any) => {
+    if (!s.itens) return 0
+    return s.itens.filter((item: any) => item.feito).length
   }
 
-  const getStatus = (os: any) => {
-    if (!os.itens || os.itens.length === 0) return 'em_andamento'
-    const todosFeitos = os.itens.every((item: any) => item.feito)
+  const getStatus = (s: any) => {
+    if (!s.itens || s.itens.length === 0) return 'em_andamento'
+    const todosFeitos = s.itens.every((item: any) => item.feito)
     return todosFeitos ? 'concluida' : 'em_andamento'
   }
 
@@ -528,7 +528,7 @@ export default function OrdensPage() {
       <header className="bg-black text-white px-4 py-3">
         <div className="flex justify-between items-center">
           <a href="/dashboard" className="text-orange-400">← Voltar</a>
-          <h1 className="font-bold">Ordens de Serviço</h1>
+          <h1 className="font-bold">Socorro / Emergência</h1>
           <div className="w-16"></div>
         </div>
       </header>
@@ -540,10 +540,10 @@ export default function OrdensPage() {
           </div>
         )}
 
-        {!osAberta ? (
+        {!socorroAberto ? (
           <>
-            <form onSubmit={addOrdem} className="bg-white rounded-2xl shadow-sm mb-4 p-4">
-              <h2 className="font-semibold mb-4">{editandoId ? 'Editar Ordem de Serviço' : 'Nova Ordem de Serviço'}</h2>
+            <form onSubmit={addSocorro} className="bg-white rounded-2xl shadow-sm mb-4 p-4">
+              <h2 className="font-semibold mb-4">{editandoId ? 'Editar Socorro' : 'Novo Socorro / Emergência'}</h2>
 
               <div className="space-y-3">
                 {isAdmin && !editandoId && (
@@ -747,7 +747,7 @@ export default function OrdensPage() {
               </div>
 
               <button type="submit" disabled={salvando} className="w-full mt-4 bg-orange-500 text-white py-3 rounded-xl font-medium disabled:opacity-50">
-                {salvando ? 'Salvando...' : editandoId ? 'Salvar Alterações' : 'Criar OS'}
+                {salvando ? 'Salvando...' : editandoId ? 'Salvar Alterações' : 'Criar Socorro'}
               </button>
               {editandoId && (
                 <button 
@@ -763,45 +763,45 @@ export default function OrdensPage() {
             <div className="mb-4">
               <input
                 type="text"
-                placeholder="Pesquisar OS por número, loja ou endereço..."
-                value={buscaOS}
-                onChange={(e) => setBuscaOS(e.target.value)}
+                placeholder="Pesquisar Socorro por número, loja ou endereço..."
+                value={buscaSocorro}
+                onChange={(e) => setBuscaSocorro(e.target.value)}
                 className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
               />
             </div>
 
             <div className="space-y-3">
-              {ordensFiltradas.map((os) => (
-                <div key={os.id} className="bg-white rounded-2xl shadow-sm p-4">
+              {socorrosFiltrados.map((s) => (
+                <div key={s.id} className="bg-white rounded-2xl shadow-sm p-4">
                   <div className="flex justify-between items-start">
-                    <div onClick={() => setOsAberta(os)} className="cursor-pointer flex-1">
-                      <h3 className="font-semibold">{os.numero}</h3>
-                      <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
-                      <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
-                      {isAdmin && os.criado_por && (
-                        <p className="text-xs text-orange-600 mt-1">Criado por: {os.criado_por}</p>
+                    <div onClick={() => setSocorroAberto(s)} className="cursor-pointer flex-1">
+                      <h3 className="font-semibold">{s.numero}</h3>
+                      <p className="text-sm text-gray-500">{s.lojas?.nome}</p>
+                      <p className="text-xs text-gray-400">{s.lojas?.endereco}</p>
+                      {isAdmin && s.criado_por && (
+                        <p className="text-xs text-orange-600 mt-1">Criado por: {s.criado_por}</p>
                       )}
-                      {isAdmin && os.executado_por && (
-                        <p className="text-xs text-blue-600 mt-1">Executado por: {os.executado_por}</p>
+                      {isAdmin && s.executado_por && (
+                        <p className="text-xs text-blue-600 mt-1">Executado por: {s.executado_por}</p>
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <span className={`text-xs px-2 py-1 rounded-full ${
-                        getStatus(os) === 'concluida' 
+                        getStatus(s) === 'concluida' 
                           ? 'bg-green-100 text-green-600' 
                           : 'bg-orange-100 text-orange-600'
                       }`}>
-                        {getStatus(os) === 'concluida' ? 'Concluída' : 'Em andamento'}
+                        {getStatus(s) === 'concluida' ? 'Concluída' : 'Em andamento'}
                       </span>
-                      <button onClick={() => editarOS(os)} className="text-xs text-blue-500">✏️ Editar</button>
-                      <button onClick={() => gerarPDF(os)} className="text-xs text-orange-500">📄 PDF</button>
+                      <button onClick={() => editarSocorro(s)} className="text-xs text-blue-500">✏️ Editar</button>
+                      <button onClick={() => gerarPDF(s)} className="text-xs text-orange-500">📄 PDF</button>
                       {isAdmin && (
-                        <button onClick={() => excluirOS(os.id)} className="text-xs text-red-500">🗑️ Excluir</button>
+                        <button onClick={() => excluirSocorro(s.id)} className="text-xs text-red-500">🗑️ Excluir</button>
                       )}
                     </div>
                   </div>
                   <p className="text-xs text-gray-400 mt-2">
-                    {contarFeitos(os)} de {os.itens?.length || 0} itens feitos
+                    {contarFeitos(s)} de {s.itens?.length || 0} itens feitos
                   </p>
                 </div>
               ))}
@@ -811,34 +811,34 @@ export default function OrdensPage() {
           <div className="bg-white rounded-2xl shadow-sm">
             <div className="p-4 border-b flex justify-between items-center">
               <div>
-                <h2 className="font-semibold">{osAberta.numero}</h2>
-                <p className="text-sm text-gray-500">{osAberta.lojas?.nome}</p>
-                <p className="text-xs text-gray-400">{osAberta.lojas?.endereco}</p>
-                {isAdmin && osAberta.criado_por && (
-                  <p className="text-xs text-orange-600 mt-1">Criado por: {osAberta.criado_por}</p>
+                <h2 className="font-semibold">{socorroAberto.numero}</h2>
+                <p className="text-sm text-gray-500">{socorroAberto.lojas?.nome}</p>
+                <p className="text-xs text-gray-400">{socorroAberto.lojas?.endereco}</p>
+                {isAdmin && socorroAberto.criado_por && (
+                  <p className="text-xs text-orange-600 mt-1">Criado por: {socorroAberto.criado_por}</p>
                 )}
-                {isAdmin && osAberta.executado_por && (
-                  <p className="text-xs text-blue-600 mt-1">Executado por: {osAberta.executado_por}</p>
+                {isAdmin && socorroAberto.executado_por && (
+                  <p className="text-xs text-blue-600 mt-1">Executado por: {socorroAberto.executado_por}</p>
                 )}
               </div>
-              <button onClick={() => setOsAberta(null)} className="text-gray-400 text-2xl">×</button>
+              <button onClick={() => setSocorroAberto(null)} className="text-gray-400 text-2xl">×</button>
             </div>
 
             <div className="p-4">
               <div className="flex items-center gap-2 mb-4">
                 <span className={`text-xs px-2 py-1 rounded-full ${
-                  getStatus(osAberta) === 'concluida' 
+                  getStatus(socorroAberto) === 'concluida' 
                     ? 'bg-green-100 text-green-600' 
                     : 'bg-orange-100 text-orange-600'
                 }`}>
-                  {getStatus(osAberta) === 'concluida' ? 'Concluída' : 'Em andamento'}
+                  {getStatus(socorroAberto) === 'concluida' ? 'Concluída' : 'Em andamento'}
                 </span>
                 <span className="text-sm text-gray-500">
-                  {contarFeitos(osAberta)} de {osAberta.itens?.length || 0} itens feitos
+                  {contarFeitos(socorroAberto)} de {socorroAberto.itens?.length || 0} itens feitos
                 </span>
               </div>
 
-              {osAberta.itens?.map((item: any, index: number) => (
+              {socorroAberto.itens?.map((item: any, index: number) => (
                 <div key={index} className="mb-4 p-4 border rounded-xl">
                   <div className="flex items-start gap-3">
                     <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm font-medium">
@@ -874,19 +874,19 @@ export default function OrdensPage() {
                 </div>
               ))}
 
-              {osAberta.nome_gerente && (
+              {socorroAberto.nome_gerente && (
                 <div className="mt-4 p-3 bg-gray-50 rounded-xl">
-                  <p className="text-sm"><strong>Gerente:</strong> {osAberta.nome_gerente}</p>
+                  <p className="text-sm"><strong>Gerente:</strong> {socorroAberto.nome_gerente}</p>
                 </div>
               )}
             </div>
 
             <div className="p-4 border-t flex gap-2">
-              <button onClick={() => setOsAberta(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
-              <button onClick={() => editarOS(osAberta)} className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm">Editar</button>
-              <button onClick={() => gerarPDF(osAberta)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
+              <button onClick={() => setSocorroAberto(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
+              <button onClick={() => editarSocorro(socorroAberto)} className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm">Editar</button>
+              <button onClick={() => gerarPDF(socorroAberto)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
               {isAdmin && (
-                <button onClick={() => excluirOS(osAberta.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">🗑️</button>
+                <button onClick={() => excluirSocorro(socorroAberto.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">🗑️</button>
               )}
             </div>
           </div>
