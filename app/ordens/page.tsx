@@ -16,6 +16,7 @@ export default function OrdensPage() {
   const [lojas, setLojas] = useState<any[]>([])
   const [lojaId, setLojaId] = useState('')
   const [buscaLoja, setBuscaLoja] = useState('')
+  const [buscaOS, setBuscaOS] = useState('')
   const [observacoes, setObservacoes] = useState('')
   const [novaLoja, setNovaLoja] = useState(false)
   const [nomeLoja, setNomeLoja] = useState('')
@@ -72,6 +73,12 @@ export default function OrdensPage() {
   const lojasFiltradas = lojas.filter(l => 
     l.nome.toLowerCase().includes(buscaLoja.toLowerCase()) ||
     l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
+  )
+
+  const ordensFiltradas = ordens.filter(os => 
+    os.numero?.toLowerCase().includes(buscaOS.toLowerCase()) ||
+    os.lojas?.nome?.toLowerCase().includes(buscaOS.toLowerCase()) ||
+    os.lojas?.endereco?.toLowerCase().includes(buscaOS.toLowerCase())
   )
 
   const isAdmin = userRole === 'ceo' || userRole === 'gerente'
@@ -281,15 +288,19 @@ export default function OrdensPage() {
     doc.setFont('helvetica', 'bold')
     doc.text('RELATÓRIO', 105, 48, { align: 'center' })
 
+    doc.setFontSize(10)
+    doc.setFont('helvetica', 'normal')
+    doc.text(`Nº ${os.numero}`, 105, 55, { align: 'center' })
+
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
-    doc.text(os.lojas?.nome || 'Loja', 15, 60)
+    doc.text(os.lojas?.nome || 'Loja', 15, 68)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 67)
+    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 75)
 
-    let y = 78
+    let y = 86
     doc.setFont('helvetica', 'bold')
     doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
     y += 8
@@ -325,9 +336,7 @@ export default function OrdensPage() {
             const imgHeight = (img.height * imgWidth) / img.width
             doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 60))
             y += Math.min(imgHeight, 60) + 6
-          } catch (e) {
-            console.log('Erro foto', e)
-          }
+          } catch (e) {}
         }
       }
     }
@@ -385,9 +394,7 @@ export default function OrdensPage() {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
           urls.push(urlData.publicUrl)
         }
-      } catch (e) {
-        console.log('Erro upload', e)
-      }
+      } catch (e) {}
     }
     return urls
   }
@@ -499,7 +506,7 @@ export default function OrdensPage() {
     setAssinatura(null)
     setItens([{ descricao: '', local: '', fotos: [], feito: false }])
     clearAssinatura()
-    fetchOrdens()
+    await fetchOrdens()
     setTimeout(() => setMensagem(''), 3000)
   }
 
@@ -741,8 +748,18 @@ export default function OrdensPage() {
               )}
             </form>
 
+            <div className="mb-4">
+              <input
+                type="text"
+                placeholder="Pesquisar OS por número, loja ou endereço..."
+                value={buscaOS}
+                onChange={(e) => setBuscaOS(e.target.value)}
+                className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
+              />
+            </div>
+
             <div className="space-y-3">
-              {ordens.map((os) => (
+              {ordensFiltradas.map((os) => (
                 <div key={os.id} className="bg-white rounded-2xl shadow-sm p-4">
                   <div className="flex justify-between items-start">
                     <div onClick={() => setOsAberta(os)} className="cursor-pointer flex-1">
