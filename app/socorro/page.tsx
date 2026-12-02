@@ -241,7 +241,7 @@ export default function SocorroPage() {
       const img = new Image()
       img.crossOrigin = 'anonymous'
       img.onload = () => resolve(img)
-      img.onerror = reject
+      img.onerror = () => reject(new Error('Failed to load image'))
       img.src = url
     })
   }
@@ -262,7 +262,7 @@ export default function SocorroPage() {
     } catch (e) {}
   }
 
-  const gerarPDFBase64 = async (s: any): Promise<string> => {
+  const gerarPDF = async (s: any) => {
     const doc = new jsPDF()
 
     await addLogoWatermark(doc)
@@ -382,25 +382,21 @@ export default function SocorroPage() {
     const dataFormatada = new Date(s.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
     doc.text(dataFormatada, 15, y)
 
-    return doc.output('datauristring').split(',')[1]
-  }
-
-  const gerarPDF = async (s: any) => {
-    const base64 = await gerarPDFBase64(s)
-    const link = document.createElement('a')
-    link.href = 'data:application/pdf;base64,' + base64
-    link.download = `${s.numero}.pdf`
-    link.click()
+    doc.save(`${s.numero}.pdf`)
   }
 
   const uploadFotosItem = async (socorroId: string, itemIndex: number, fotos: string[]) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
       try {
+        if (!fotos[i].startsWith('blob:')) {
+          urls.push(fotos[i])
+          continue
+        }
         const response = await fetch(fotos[i])
         const blob = await response.blob()
         const fileName = `${socorroId}/item${itemIndex}-${Date.now()}-${i}.jpg`
-        const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true })
+        const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true, contentType: 'image/jpeg' })
         if (data && !error) {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
           urls.push(urlData.publicUrl)
@@ -415,126 +411,105 @@ export default function SocorroPage() {
     setSalvando(true)
     setMensagem('Salvando...')
     let selectedLojaId = lojaId
-    let numeroSocorro = ''
-    let socorroSalvo: any = null
 
-    if (novaLoja && nomeLoja && isAdmin) {
-      const { data } = await supabase.from('lojas').insert({
-        nome: `OXXO - ${nomeLoja}`,
-        endereco: enderecoLoja,
-        cidade: cidadeLoja
-      }).select().single()
-      if (data) selectedLojaId = data.id
-      fetchLojas()
-    }
-
-    if (!selectedLojaId && !novaLoja) {
-      setMensagem('Selecione uma loja')
-      setSalvando(false)
-      setTimeout(() => setMensagem(''), 3000)
-      return
-    }
-
-    if (editandoId) {
-      const itensComFotos = []
-      for (let i = 0; i < itens.length; i++) {
-        const item = itens[i]
-        const novasFotos = item.fotos.filter(f => f.startsWith('blob:'))
-        const fotosExistentes = item.fotos.filter(f => !f.startsWith('blob:'))
-        const urlsNovas = await uploadFotosItem(editandoId, i, novasFotos)
-        itensComFotos.push({
-          descricao: item.descricao,
-          local: item.local,
-          fotos: [...fotosExistentes, ...urlsNovas],
-          feito: item.feito
-        })
+    try {
+      if (novaLoja && nomeLoja && isAdmin) {
+        const { data } = await supabase.from('lojas').insert({
+          nome: `OXXO - ${nomeLoja}`,
+          endereco: enderecoLoja,
+          cidade: cidadeLoja
+        }).select().single()
+        if (data) selectedLojaId = data.id
+        await fetchLojas()
       }
 
-      const { data } = await supabase.from('socorros').update({
-        loja_id: selectedLojaId,
-        observacoes: observacoes,
-        nome_gerente: nomeGerente,
-        executado_por: executadoPor,
-        assinatura: assinatura,
-        itens: itensComFotos
-      }).eq('id', editandoId).select('*, lojas(nome, endereco, cidade)').single()
+      if (!selectedLojaId && !novaLoja) {
+        setMensagem('Selecione uma loja')
+        setSalvando(false)
+        setTimeout(() => setMensagem(''), 3000)
+        return
+      }
 
-      socorroSalvo = data
-      numeroSocorro = data?.numero || ''
-      setEditandoId(null)
-      setMensagem('Socorro atualizado com sucesso!')
-    } else {
-      numeroSocorro = 'SOC-' + Date.now().toString().slice(-6)
-
-      const { data: socorroData } = await supabase.from('socorros').insert({ 
-        loja_id: selectedLojaId, 
-        numero: numeroSocorro,
-        observacoes: observacoes,
-        nome_gerente: nomeGerente,
-        executado_por: executadoPor,
-        assinatura: assinatura,
-        criado_por: userName,
-        funcao: userRole,
-        itens: []
-      }).select().single()
-
-      if (socorroData) {
+      if (editandoId) {
         const itensComFotos = []
         for (let i = 0; i < itens.length; i++) {
           const item = itens[i]
-          if (item.descricao.trim() || item.fotos.length > 0) {
-            const urls = await uploadFotosItem(socorroData.id, i, item.fotos)
-            itensComFotos.push({
-              descricao: item.descricao,
-              local: item.local,
-              fotos: urls,
-              feito: item.feito
-            })
-          }
-        }
-        const { data } = await supabase.from('socorros').update({ itens: itensComFotos }).eq('id', socorroData.id).select('*, lojas(nome, endereco, cidade)').single()
-        socorroSalvo = data
-        setMensagem('Socorro criado com sucesso!')
-      }
-    }
-
-    const todosFeitos = itens.every(item => item.feito && item.fotos.length > 0)
-    if (todosFeitos && nomeGerente && assinatura && socorroSalvo) {
-      try {
-        setMensagem('Enviando email...')
-        const pdfBase64 = await gerarPDFBase64(socorroSalvo)
-        await fetch('/api/enviar-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            numero: numeroSocorro,
-            loja: socorroSalvo.lojas?.nome || nomeLoja,
-            gerente: nomeGerente,
-            pdfBase64,
-            tipo: 'socorro'
+          const urls = await uploadFotosItem(editandoId, i, item.fotos)
+          itensComFotos.push({
+            descricao: item.descricao,
+            local: item.local,
+            fotos: urls,
+            feito: item.feito
           })
-        })
-        setMensagem('Socorro salvo e email enviado!')
-      } catch (e) {
-        setMensagem('Socorro salvo, mas erro ao enviar email')
-      }
-    }
+        }
 
-    setLojaId('')
-    setBuscaLoja('')
-    setObservacoes('')
-    setNovaLoja(false)
-    setNomeLoja('')
-    setEnderecoLoja('')
-    setCidadeLoja('')
-    setNomeGerente('')
-    setExecutadoPor('')
-    setAssinatura(null)
-    setItens([{ descricao: '', local: '', fotos: [], feito: false }])
-    clearAssinatura()
-    await fetchSocorros()
-    setSalvando(false)
-    setTimeout(() => setMensagem(''), 4000)
+        await supabase.from('socorros').update({
+          loja_id: selectedLojaId,
+          observacoes: observacoes,
+          nome_gerente: nomeGerente,
+          executado_por: executadoPor,
+          assinatura: assinatura,
+          itens: itensComFotos
+        }).eq('id', editandoId)
+
+        setEditandoId(null)
+        setMensagem('Socorro atualizado com sucesso!')
+      } else {
+        const numeroSocorro = 'SOC-' + Date.now().toString().slice(-6)
+
+        const { data: socorroData, error: insertError } = await supabase.from('socorros').insert({ 
+          loja_id: selectedLojaId, 
+          numero: numeroSocorro,
+          observacoes: observacoes,
+          nome_gerente: nomeGerente,
+          executado_por: executadoPor,
+          assinatura: assinatura,
+          criado_por: userName,
+          funcao: userRole,
+          itens: []
+        }).select().single()
+
+        if (insertError) throw insertError
+
+        if (socorroData) {
+          const itensComFotos = []
+          for (let i = 0; i < itens.length; i++) {
+            const item = itens[i]
+            if (item.descricao.trim() || item.fotos.length > 0) {
+              const urls = await uploadFotosItem(socorroData.id, i, item.fotos)
+              itensComFotos.push({
+                descricao: item.descricao,
+                local: item.local,
+                fotos: urls,
+                feito: item.feito
+              })
+            }
+          }
+          await supabase.from('socorros').update({ itens: itensComFotos }).eq('id', socorroData.id)
+          setMensagem('Socorro criado com sucesso!')
+        }
+      }
+
+      setLojaId('')
+      setBuscaLoja('')
+      setObservacoes('')
+      setNovaLoja(false)
+      setNomeLoja('')
+      setEnderecoLoja('')
+      setCidadeLoja('')
+      setNomeGerente('')
+      setExecutadoPor('')
+      setAssinatura(null)
+      setItens([{ descricao: '', local: '', fotos: [], feito: false }])
+      clearAssinatura()
+      await fetchSocorros()
+    } catch (err) {
+      console.error(err)
+      setMensagem('Erro ao salvar. Tente novamente.')
+    } finally {
+      setSalvando(false)
+      setTimeout(() => setMensagem(''), 4000)
+    }
   }
 
   const contarFeitos = (s: any) => {
