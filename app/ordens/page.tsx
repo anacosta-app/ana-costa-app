@@ -262,7 +262,7 @@ export default function OrdensPage() {
     } catch (e) {}
   }
 
-  const gerarPDF = async (os: any) => {
+  const gerarPDFBase64 = async (os: any): Promise<string> => {
     const doc = new jsPDF()
 
     await addLogoWatermark(doc)
@@ -382,7 +382,15 @@ export default function OrdensPage() {
     const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
     doc.text(dataFormatada, 15, y)
 
-    doc.save(`${os.numero}.pdf`)
+    return doc.output('datauristring').split(',')[1]
+  }
+
+  const gerarPDF = async (os: any) => {
+    const base64 = await gerarPDFBase64(os)
+    const link = document.createElement('a')
+    link.href = 'data:application/pdf;base64,' + base64
+    link.download = `${os.numero}.pdf`
+    link.click()
   }
 
   const uploadFotosItem = async (osId: string, itemIndex: number, fotos: string[]) => {
@@ -408,6 +416,7 @@ export default function OrdensPage() {
     setMensagem('Salvando...')
     let selectedLojaId = lojaId
     let numeroOS = ''
+    let osSalva: any = null
 
     if (novaLoja && nomeLoja && isAdmin) {
       const { data } = await supabase.from('lojas').insert({
@@ -441,16 +450,17 @@ export default function OrdensPage() {
         })
       }
 
-      await supabase.from('ordens_servico').update({
+      const { data } = await supabase.from('ordens_servico').update({
         loja_id: selectedLojaId,
         observacoes: observacoes,
         nome_gerente: nomeGerente,
         executado_por: executadoPor,
         assinatura: assinatura,
         itens: itensComFotos
-      }).eq('id', editandoId)
+      }).eq('id', editandoId).select('*, lojas(nome, endereco, cidade)').single()
 
-      numeroOS = ordens.find(o => o.id === editandoId)?.numero || ''
+      osSalva = data
+      numeroOS = data?.numero || ''
       setEditandoId(null)
       setMensagem('OS atualizada com sucesso!')
     } else {
@@ -482,24 +492,32 @@ export default function OrdensPage() {
             })
           }
         }
-        await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id)
+        const { data } = await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id).select('*, lojas(nome, endereco, cidade)').single()
+        osSalva = data
         setMensagem('OS criada com sucesso!')
       }
     }
 
     const todosFeitos = itens.every(item => item.feito && item.fotos.length > 0)
-    if (todosFeitos && nomeGerente && assinatura) {
+    if (todosFeitos && nomeGerente && assinatura && osSalva) {
       try {
+        setMensagem('Enviando email...')
+        const pdfBase64 = await gerarPDFBase64(osSalva)
         await fetch('/api/enviar-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             numero: numeroOS,
-            loja: lojas.find(l => l.id === selectedLojaId)?.nome || nomeLoja,
-            gerente: nomeGerente
+            loja: osSalva.lojas?.nome || nomeLoja,
+            gerente: nomeGerente,
+            pdfBase64,
+            tipo: 'os'
           })
         })
-      } catch (e) {}
+        setMensagem('OS salva e email enviado!')
+      } catch (e) {
+        setMensagem('OS salva, mas erro ao enviar email')
+      }
     }
 
     setLojaId('')
@@ -516,7 +534,7 @@ export default function OrdensPage() {
     clearAssinatura()
     await fetchOrdens()
     setSalvando(false)
-    setTimeout(() => setMensagem(''), 3000)
+    setTimeout(() => setMensagem(''), 4000)
   }
 
   const contarFeitos = (os: any) => {
