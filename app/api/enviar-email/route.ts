@@ -12,7 +12,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Dados incompletos' }, { status: 400 })
     }
 
-    const pdfBuffer = Buffer.from(pdfBase64, 'base64')
+    // Converte base64 para Uint8Array (funciona no Cloudflare)
+    const binaryString = atob(pdfBase64)
+    const bytes = new Uint8Array(binaryString.length)
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i)
+    }
 
     const { data, error } = await resend.emails.send({
       from: 'Ana Costa Portas <portasdeacoanacosta@gmail.com>',
@@ -32,7 +37,7 @@ export async function POST(request: NextRequest) {
       attachments: [
         {
           filename: `${numero}.pdf`,
-          content: pdfBuffer,
+          content: bytes,
         },
       ],
     })
