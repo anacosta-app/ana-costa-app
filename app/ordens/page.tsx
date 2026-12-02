@@ -3,12 +3,11 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/utils/supabase/client'
 
-export default function OS() {
+export default function Ordens() {
   const [lojas, setLojas] = useState([])
   const [lojaId, setLojaId] = useState('')
   const [servicos, setServicos] = useState([{ descricao: '', fotos: [], feito: false }])
   const [nomeGerente, setNomeGerente] = useState('')
-  const [assinatura, setAssinatura] = useState('')
   const supabase = createClient()
 
   useEffect(() => {
@@ -30,17 +29,19 @@ export default function OS() {
     setServicos(novos)
   }
 
-  function addFoto(index, e) {
-    const file = e.target.files[0]
-    if (file) {
+  function addFotos(index, e) {
+    const files = Array.from(e.target.files)
+    files.forEach(file => {
       const reader = new FileReader()
       reader.onload = (ev) => {
-        const novos = [...servicos]
-        novos[index].fotos.push({ url: ev.target.result, file })
-        setServicos(novos)
+        setServicos(prev => {
+          const novos = [...prev]
+          novos[index].fotos.push({ url: ev.target.result, file })
+          return novos
+        })
       }
       reader.readAsDataURL(file)
-    }
+    })
   }
 
   function deletarFoto(servicoIndex, fotoIndex) {
@@ -50,7 +51,6 @@ export default function OS() {
   }
 
   async function salvar() {
-    // Lógica de salvar aqui
     alert('OS salva!')
   }
 
@@ -72,7 +72,14 @@ export default function OS() {
             className="w-full p-2 border mb-2"
           />
           
-          <input type="file" accept="image/*" capture="environment" onChange={(e) => addFoto(i, e)} className="mb-2" />
+          <input 
+            type="file" 
+            accept="image/*" 
+            multiple 
+            capture="environment"
+            onChange={(e) => addFotos(i, e)} 
+            className="mb-2" 
+          />
           
           <div className="flex flex-wrap gap-2">
             {s.fotos.map((foto, fi) => (
@@ -80,7 +87,7 @@ export default function OS() {
                 <img src={foto.url} className="w-24 h-24 object-cover" />
                 <button 
                   onClick={() => deletarFoto(i, fi)}
-                  className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6"
+                  className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6 text-sm"
                 >×</button>
               </div>
             ))}
