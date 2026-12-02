@@ -241,7 +241,7 @@ export default function OrdensPage() {
       const img = new Image()
       img.crossOrigin = 'anonymous'
       img.onload = () => resolve(img)
-      img.onerror = reject
+      img.onerror = () => reject(new Error('Failed to load image'))
       img.src = url
     })
   }
@@ -262,7 +262,7 @@ export default function OrdensPage() {
     } catch (e) {}
   }
 
-  const gerarPDFBase64 = async (os: any): Promise<string> => {
+  const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
 
     await addLogoWatermark(doc)
@@ -382,25 +382,21 @@ export default function OrdensPage() {
     const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
     doc.text(dataFormatada, 15, y)
 
-    return doc.output('datauristring').split(',')[1]
-  }
-
-  const gerarPDF = async (os: any) => {
-    const base64 = await gerarPDFBase64(os)
-    const link = document.createElement('a')
-    link.href = 'data:application/pdf;base64,' + base64
-    link.download = `${os.numero}.pdf`
-    link.click()
+    doc.save(`${os.numero}.pdf`)
   }
 
   const uploadFotosItem = async (osId: string, itemIndex: number, fotos: string[]) => {
     const urls: string[] = []
     for (let i = 0; i < fotos.length; i++) {
       try {
+        if (!fotos[i].startsWith('blob:')) {
+          urls.push(fotos[i])
+          continue
+        }
         const response = await fetch(fotos[i])
         const blob = await response.blob()
         const fileName = `${osId}/item${itemIndex}-${Date.now()}-${i}.jpg`
-        const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true })
+        const { data, error } = await supabase.storage.from('fotos-os').upload(fileName, blob, { upsert: true, contentType: 'image/jpeg' })
         if (data && !error) {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
           urls.push(urlData.publicUrl)
@@ -415,126 +411,105 @@ export default function OrdensPage() {
     setSalvando(true)
     setMensagem('Salvando...')
     let selectedLojaId = lojaId
-    let numeroOS = ''
-    let osSalva: any = null
 
-    if (novaLoja && nomeLoja && isAdmin) {
-      const { data } = await supabase.from('lojas').insert({
-        nome: `OXXO - ${nomeLoja}`,
-        endereco: enderecoLoja,
-        cidade: cidadeLoja
-      }).select().single()
-      if (data) selectedLojaId = data.id
-      fetchLojas()
-    }
-
-    if (!selectedLojaId && !novaLoja) {
-      setMensagem('Selecione uma loja')
-      setSalvando(false)
-      setTimeout(() => setMensagem(''), 3000)
-      return
-    }
-
-    if (editandoId) {
-      const itensComFotos = []
-      for (let i = 0; i < itens.length; i++) {
-        const item = itens[i]
-        const novasFotos = item.fotos.filter(f => f.startsWith('blob:'))
-        const fotosExistentes = item.fotos.filter(f => !f.startsWith('blob:'))
-        const urlsNovas = await uploadFotosItem(editandoId, i, novasFotos)
-        itensComFotos.push({
-          descricao: item.descricao,
-          local: item.local,
-          fotos: [...fotosExistentes, ...urlsNovas],
-          feito: item.feito
-        })
+    try {
+      if (novaLoja && nomeLoja && isAdmin) {
+        const { data } = await supabase.from('lojas').insert({
+          nome: `OXXO - ${nomeLoja}`,
+          endereco: enderecoLoja,
+          cidade: cidadeLoja
+        }).select().single()
+        if (data) selectedLojaId = data.id
+        await fetchLojas()
       }
 
-      const { data } = await supabase.from('ordens_servico').update({
-        loja_id: selectedLojaId,
-        observacoes: observacoes,
-        nome_gerente: nomeGerente,
-        executado_por: executadoPor,
-        assinatura: assinatura,
-        itens: itensComFotos
-      }).eq('id', editandoId).select('*, lojas(nome, endereco, cidade)').single()
+      if (!selectedLojaId && !novaLoja) {
+        setMensagem('Selecione uma loja')
+        setSalvando(false)
+        setTimeout(() => setMensagem(''), 3000)
+        return
+      }
 
-      osSalva = data
-      numeroOS = data?.numero || ''
-      setEditandoId(null)
-      setMensagem('OS atualizada com sucesso!')
-    } else {
-      numeroOS = 'OS-' + Date.now().toString().slice(-6)
-
-      const { data: osData } = await supabase.from('ordens_servico').insert({ 
-        loja_id: selectedLojaId, 
-        numero: numeroOS,
-        observacoes: observacoes,
-        nome_gerente: nomeGerente,
-        executado_por: executadoPor,
-        assinatura: assinatura,
-        criado_por: userName,
-        funcao: userRole,
-        itens: []
-      }).select().single()
-
-      if (osData) {
+      if (editandoId) {
         const itensComFotos = []
         for (let i = 0; i < itens.length; i++) {
           const item = itens[i]
-          if (item.descricao.trim() || item.fotos.length > 0) {
-            const urls = await uploadFotosItem(osData.id, i, item.fotos)
-            itensComFotos.push({
-              descricao: item.descricao,
-              local: item.local,
-              fotos: urls,
-              feito: item.feito
-            })
-          }
-        }
-        const { data } = await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id).select('*, lojas(nome, endereco, cidade)').single()
-        osSalva = data
-        setMensagem('OS criada com sucesso!')
-      }
-    }
-
-    const todosFeitos = itens.every(item => item.feito && item.fotos.length > 0)
-    if (todosFeitos && nomeGerente && assinatura && osSalva) {
-      try {
-        setMensagem('Enviando email...')
-        const pdfBase64 = await gerarPDFBase64(osSalva)
-        await fetch('/api/enviar-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            numero: numeroOS,
-            loja: osSalva.lojas?.nome || nomeLoja,
-            gerente: nomeGerente,
-            pdfBase64,
-            tipo: 'os'
+          const urls = await uploadFotosItem(editandoId, i, item.fotos)
+          itensComFotos.push({
+            descricao: item.descricao,
+            local: item.local,
+            fotos: urls,
+            feito: item.feito
           })
-        })
-        setMensagem('OS salva e email enviado!')
-      } catch (e) {
-        setMensagem('OS salva, mas erro ao enviar email')
-      }
-    }
+        }
 
-    setLojaId('')
-    setBuscaLoja('')
-    setObservacoes('')
-    setNovaLoja(false)
-    setNomeLoja('')
-    setEnderecoLoja('')
-    setCidadeLoja('')
-    setNomeGerente('')
-    setExecutadoPor('')
-    setAssinatura(null)
-    setItens([{ descricao: '', local: '', fotos: [], feito: false }])
-    clearAssinatura()
-    await fetchOrdens()
-    setSalvando(false)
-    setTimeout(() => setMensagem(''), 4000)
+        await supabase.from('ordens_servico').update({
+          loja_id: selectedLojaId,
+          observacoes: observacoes,
+          nome_gerente: nomeGerente,
+          executado_por: executadoPor,
+          assinatura: assinatura,
+          itens: itensComFotos
+        }).eq('id', editandoId)
+
+        setEditandoId(null)
+        setMensagem('OS atualizada com sucesso!')
+      } else {
+        const numeroOS = 'OS-' + Date.now().toString().slice(-6)
+
+        const { data: osData, error: insertError } = await supabase.from('ordens_servico').insert({ 
+          loja_id: selectedLojaId, 
+          numero: numeroOS,
+          observacoes: observacoes,
+          nome_gerente: nomeGerente,
+          executado_por: executadoPor,
+          assinatura: assinatura,
+          criado_por: userName,
+          funcao: userRole,
+          itens: []
+        }).select().single()
+
+        if (insertError) throw insertError
+
+        if (osData) {
+          const itensComFotos = []
+          for (let i = 0; i < itens.length; i++) {
+            const item = itens[i]
+            if (item.descricao.trim() || item.fotos.length > 0) {
+              const urls = await uploadFotosItem(osData.id, i, item.fotos)
+              itensComFotos.push({
+                descricao: item.descricao,
+                local: item.local,
+                fotos: urls,
+                feito: item.feito
+              })
+            }
+          }
+          await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id)
+          setMensagem('OS criada com sucesso!')
+        }
+      }
+
+      setLojaId('')
+      setBuscaLoja('')
+      setObservacoes('')
+      setNovaLoja(false)
+      setNomeLoja('')
+      setEnderecoLoja('')
+      setCidadeLoja('')
+      setNomeGerente('')
+      setExecutadoPor('')
+      setAssinatura(null)
+      setItens([{ descricao: '', local: '', fotos: [], feito: false }])
+      clearAssinatura()
+      await fetchOrdens()
+    } catch (err) {
+      console.error(err)
+      setMensagem('Erro ao salvar. Tente novamente.')
+    } finally {
+      setSalvando(false)
+      setTimeout(() => setMensagem(''), 4000)
+    }
   }
 
   const contarFeitos = (os: any) => {
