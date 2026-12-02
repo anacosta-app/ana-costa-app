@@ -240,14 +240,14 @@ export default function OrdensPage() {
       const logo = await loadImage('/logo2.png')
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d')!
-      canvas.width = 600
-      canvas.height = 600
-      ctx.globalAlpha = 0.12
-      const logoW = 500
+      canvas.width = 800
+      canvas.height = 800
+      ctx.globalAlpha = 0.08
+      const logoW = 650
       const logoH = (logo.height / logo.width) * logoW
-      ctx.drawImage(logo, (600 - logoW) / 2, (600 - logoH) / 2, logoW, logoH)
+      ctx.drawImage(logo, (800 - logoW) / 2, (800 - logoH) / 2, logoW, logoH)
       const watermarkData = canvas.toDataURL('image/png')
-      doc.addImage(watermarkData, 'PNG', 30, 40, 150, 150)
+      doc.addImage(watermarkData, 'PNG', 15, 60, 180, 180)
     } catch (e) {}
   }
 
@@ -256,7 +256,12 @@ export default function OrdensPage() {
 
     await addLogoWatermark(doc)
 
-    doc.setFontSize(13)
+    try {
+      const logoHeader = await loadImage('/logo2.png')
+      doc.addImage(logoHeader, 'PNG', 15, 8, 25, 25)
+    } catch (e) {}
+
+    doc.setFontSize(12)
     doc.setTextColor(0)
     doc.setFont('helvetica', 'bold')
     doc.text('Ana Costa Portas de Aço Manuais e Automáticas', 105, 16, { align: 'center' })
@@ -269,24 +274,24 @@ export default function OrdensPage() {
 
     doc.setDrawColor(0)
     doc.setLineWidth(0.2)
-    doc.line(20, 36, 190, 36)
+    doc.line(20, 38, 190, 38)
 
     doc.setFontSize(15)
     doc.setFont('helvetica', 'bold')
-    doc.text('RELATÓRIO', 105, 46, { align: 'center' })
+    doc.text('RELATÓRIO', 105, 48, { align: 'center' })
 
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
-    doc.text(os.lojas?.nome || 'Loja', 15, 58)
+    doc.text(os.lojas?.nome || 'Loja', 15, 60)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 65)
+    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 67)
     if (os.nome_gerente) {
-      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 72)
+      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 74)
     }
 
-    let y = 82
+    let y = 84
     doc.setFont('helvetica', 'bold')
     doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
     y += 8
@@ -298,7 +303,11 @@ export default function OrdensPage() {
       if (y > 250) {
         doc.addPage()
         await addLogoWatermark(doc)
-        y = 20
+        try {
+          const logoHeader = await loadImage('/logo2.png')
+          doc.addImage(logoHeader, 'PNG', 15, 8, 25, 25)
+        } catch (e) {}
+        y = 45
       }
 
       doc.setTextColor(0)
@@ -314,7 +323,11 @@ export default function OrdensPage() {
           if (y > 210) {
             doc.addPage()
             await addLogoWatermark(doc)
-            y = 20
+            try {
+              const logoHeader = await loadImage('/logo2.png')
+              doc.addImage(logoHeader, 'PNG', 15, 8, 25, 25)
+            } catch (e) {}
+            y = 45
           }
           try {
             const img = await loadImage(item.fotos[i])
@@ -331,7 +344,7 @@ export default function OrdensPage() {
       if (y > 240) {
         doc.addPage()
         await addLogoWatermark(doc)
-        y = 20
+        y = 45
       }
       y += 5
       doc.setFont('helvetica', 'bold')
@@ -344,7 +357,7 @@ export default function OrdensPage() {
     if (y > 250) {
       doc.addPage()
       await addLogoWatermark(doc)
-      y = 20
+      y = 45
     }
 
     y += 8
