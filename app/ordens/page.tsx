@@ -29,6 +29,7 @@ export default function OrdensPage() {
   const [userRole, setUserRole] = useState('')
   const [userName, setUserName] = useState('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
+  const [mensagem, setMensagem] = useState('')
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
 
@@ -303,11 +304,7 @@ export default function OrdensPage() {
       if (y > 250) {
         doc.addPage()
         await addLogoWatermark(doc)
-        try {
-          const logoHeader = await loadImage('/logo2.png')
-          doc.addImage(logoHeader, 'PNG', 15, 8, 25, 25)
-        } catch (e) {}
-        y = 45
+        y = 20
       }
 
       doc.setTextColor(0)
@@ -323,11 +320,7 @@ export default function OrdensPage() {
           if (y > 210) {
             doc.addPage()
             await addLogoWatermark(doc)
-            try {
-              const logoHeader = await loadImage('/logo2.png')
-              doc.addImage(logoHeader, 'PNG', 15, 8, 25, 25)
-            } catch (e) {}
-            y = 45
+            y = 20
           }
           try {
             const img = await loadImage(item.fotos[i])
@@ -344,7 +337,7 @@ export default function OrdensPage() {
       if (y > 240) {
         doc.addPage()
         await addLogoWatermark(doc)
-        y = 45
+        y = 20
       }
       y += 5
       doc.setFont('helvetica', 'bold')
@@ -357,7 +350,7 @@ export default function OrdensPage() {
     if (y > 250) {
       doc.addPage()
       await addLogoWatermark(doc)
-      y = 45
+      y = 20
     }
 
     y += 8
@@ -399,6 +392,7 @@ export default function OrdensPage() {
 
   const addOrdem = async (e: React.FormEvent) => {
     e.preventDefault()
+    setMensagem('Salvando...')
     let selectedLojaId = lojaId
     let numeroOS = ''
 
@@ -413,7 +407,8 @@ export default function OrdensPage() {
     }
 
     if (!selectedLojaId && !novaLoja) {
-      alert('Selecione uma loja')
+      setMensagem('Selecione uma loja')
+      setTimeout(() => setMensagem(''), 3000)
       return
     }
 
@@ -442,6 +437,7 @@ export default function OrdensPage() {
 
       numeroOS = ordens.find(o => o.id === editandoId)?.numero || ''
       setEditandoId(null)
+      setMensagem('OS atualizada com sucesso!')
     } else {
       numeroOS = 'OS-' + Date.now().toString().slice(-6)
 
@@ -471,6 +467,7 @@ export default function OrdensPage() {
           }
         }
         await supabase.from('ordens_servico').update({ itens: itensComFotos }).eq('id', osData.id)
+        setMensagem('OS criada com sucesso!')
       }
     }
 
@@ -501,6 +498,7 @@ export default function OrdensPage() {
     setItens([{ descricao: '', local: '', fotos: [], feito: false }])
     clearAssinatura()
     fetchOrdens()
+    setTimeout(() => setMensagem(''), 3000)
   }
 
   const contarFeitos = (os: any) => {
@@ -525,6 +523,12 @@ export default function OrdensPage() {
       </header>
 
       <main className="p-4">
+        {mensagem && (
+          <div className="bg-green-100 text-green-700 p-3 rounded-xl mb-4 text-center text-sm">
+            {mensagem}
+          </div>
+        )}
+
         {!osAberta ? (
           <>
             <form onSubmit={addOrdem} className="bg-white rounded-2xl shadow-sm mb-4 p-4">
