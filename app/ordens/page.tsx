@@ -90,33 +90,33 @@ export default function OrdensPage() {
         ctx.drawImage(img, 0, 0)
 
         logo.onload = () => {
-          const logoW = img.width * 0.45
+          const logoW = img.width * 0.5
           const logoH = (logo.height / logo.width) * logoW
           const logoX = (img.width - logoW) / 2
           const logoY = (img.height - logoH) / 2
-          ctx.globalAlpha = 0.3
+          ctx.globalAlpha = 0.15
           ctx.drawImage(logo, logoX, logoY, logoW, logoH)
           ctx.globalAlpha = 1
 
           const now = new Date()
           const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
-          ctx.fillRect(8, img.height - 55, 320, 45)
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
+          ctx.fillRect(8, img.height - 50, 300, 40)
           ctx.fillStyle = '#ffffff'
-          ctx.font = 'bold 22px Arial'
-          ctx.fillText(dataHora, 16, img.height - 25)
+          ctx.font = 'bold 20px Arial'
+          ctx.fillText(dataHora, 16, img.height - 22)
 
           canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
         }
         logo.onerror = () => {
           const now = new Date()
           const dataHora = now.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
-          ctx.fillRect(8, img.height - 55, 320, 45)
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
+          ctx.fillRect(8, img.height - 50, 300, 40)
           ctx.fillStyle = '#ffffff'
-          ctx.font = 'bold 22px Arial'
-          ctx.fillText(dataHora, 16, img.height - 25)
+          ctx.font = 'bold 20px Arial'
+          ctx.fillText(dataHora, 16, img.height - 22)
           canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.92)
         }
         logo.src = '/logo2.png'
@@ -221,51 +221,58 @@ export default function OrdensPage() {
     })
   }
 
+  const addLogoWatermark = async (doc: jsPDF) => {
+    try {
+      const logo = await loadImage('/logo2.png')
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      canvas.width = 600
+      canvas.height = 600
+      ctx.globalAlpha = 0.12
+      const logoW = 500
+      const logoH = (logo.height / logo.width) * logoW
+      ctx.drawImage(logo, (600 - logoW) / 2, (600 - logoH) / 2, logoW, logoH)
+      const watermarkData = canvas.toDataURL('image/png')
+      doc.addImage(watermarkData, 'PNG', 30, 40, 150, 150)
+    } catch (e) {}
+  }
+
   const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
 
-    try {
-      const logoBg = await loadImage('/logo2.png')
-      const pageW = 210
-      const pageH = 297
-      const logoW = 150
-      const logoH = (logoBg.height / logoBg.width) * logoW
-      const logoX = (pageW - logoW) / 2
-      const logoY = (pageH - logoH) / 2
-      doc.addImage(logoBg, 'PNG', logoX, logoY, logoW, logoH)
-    } catch (e) {}
+    await addLogoWatermark(doc)
 
-    doc.setFontSize(14)
+    doc.setFontSize(13)
     doc.setTextColor(0)
     doc.setFont('helvetica', 'bold')
-    doc.text('Ana Costa Portas de Aço Manuais e Automáticas', 105, 18, { align: 'center' })
+    doc.text('Ana Costa Portas de Aço Manuais e Automáticas', 105, 16, { align: 'center' })
 
-    doc.setFontSize(9)
+    doc.setFontSize(8)
     doc.setFont('helvetica', 'normal')
-    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 25, { align: 'center' })
-    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 30, { align: 'center' })
-    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 35, { align: 'center' })
+    doc.text('Rua João Maria Horta, 30 - Catiapoã - São Vicente - SP / CEP: 11370-660', 105, 22, { align: 'center' })
+    doc.text('Tel: (13) 3223-3155 / (13) 3321-4341 / (13) 99627-1683', 105, 27, { align: 'center' })
+    doc.text('Email: portasdeacoanacosta@gmail.com', 105, 32, { align: 'center' })
 
     doc.setDrawColor(0)
-    doc.setLineWidth(0.3)
-    doc.line(15, 40, 195, 40)
+    doc.setLineWidth(0.2)
+    doc.line(20, 36, 190, 36)
 
-    doc.setFontSize(16)
+    doc.setFontSize(15)
     doc.setFont('helvetica', 'bold')
-    doc.text('RELATÓRIO', 105, 50, { align: 'center' })
+    doc.text('RELATÓRIO', 105, 46, { align: 'center' })
 
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
-    doc.text(os.lojas?.nome || 'Loja', 15, 62)
+    doc.text(os.lojas?.nome || 'Loja', 15, 58)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
-    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 69)
+    doc.text(`situada na ${os.lojas?.endereco || ''}`, 15, 65)
     if (os.nome_gerente) {
-      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 76)
+      doc.text(`A/C Sr. ${os.nome_gerente}`, 15, 72)
     }
 
-    let y = 86
+    let y = 82
     doc.setFont('helvetica', 'bold')
     doc.text('Serviço de serralheria especificamente descrito para:', 15, y)
     y += 8
@@ -276,20 +283,10 @@ export default function OrdensPage() {
       
       if (y > 250) {
         doc.addPage()
-        try {
-          const logoBg = await loadImage('/logo2.png')
-          const pageW = 210
-          const pageH = 297
-          const logoW = 150
-          const logoH = (logoBg.height / logoBg.width) * logoW
-          const logoX = (pageW - logoW) / 2
-          const logoY = (pageH - logoH) / 2
-          doc.addImage(logoBg, 'PNG', logoX, logoY, logoW, logoH)
-        } catch (e) {}
+        await addLogoWatermark(doc)
         y = 20
       }
 
-      doc.setFont('helvetica', 'normal')
       doc.setTextColor(0)
       doc.text(`- ${item.descricao || 'Serviço'}`, 15, y)
       if (item.local) {
@@ -302,24 +299,15 @@ export default function OrdensPage() {
         for (let i = 0; i < item.fotos.length; i++) {
           if (y > 210) {
             doc.addPage()
-            try {
-              const logoBg = await loadImage('/logo2.png')
-              const pageW = 210
-              const pageH = 297
-              const logoW = 150
-              const logoH = (logoBg.height / logoBg.width) * logoW
-              const logoX = (pageW - logoW) / 2
-              const logoY = (pageH - logoH) / 2
-              doc.addImage(logoBg, 'PNG', logoX, logoY, logoW, logoH)
-            } catch (e) {}
+            await addLogoWatermark(doc)
             y = 20
           }
           try {
             const img = await loadImage(item.fotos[i])
-            const imgWidth = 85
+            const imgWidth = 80
             const imgHeight = (img.height * imgWidth) / img.width
-            doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 65))
-            y += Math.min(imgHeight, 65) + 8
+            doc.addImage(img, 'JPEG', 15, y, imgWidth, Math.min(imgHeight, 60))
+            y += Math.min(imgHeight, 60) + 6
           } catch (e) {}
         }
       }
@@ -328,6 +316,7 @@ export default function OrdensPage() {
     if (os.observacoes) {
       if (y > 240) {
         doc.addPage()
+        await addLogoWatermark(doc)
         y = 20
       }
       y += 5
@@ -335,28 +324,29 @@ export default function OrdensPage() {
       doc.text('Observações:', 15, y)
       doc.setFont('helvetica', 'normal')
       doc.text(os.observacoes, 15, y + 6)
-      y += 15
+      y += 12
     }
 
     if (y > 250) {
       doc.addPage()
+      await addLogoWatermark(doc)
       y = 20
     }
 
-    y += 10
+    y += 8
     doc.setFont('helvetica', 'bold')
     const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
     doc.text(dataFormatada, 15, y)
 
     if (os.nome_gerente) {
-      y += 8
+      y += 7
       doc.text(os.nome_gerente.toUpperCase(), 15, y)
     }
 
     if (os.assinatura) {
-      y += 5
+      y += 4
       try {
-        doc.addImage(os.assinatura, 'PNG', 15, y, 50, 25)
+        doc.addImage(os.assinatura, 'PNG', 15, y, 45, 20)
       } catch (e) {}
     }
 
@@ -375,9 +365,7 @@ export default function OrdensPage() {
           const { data: urlData } = supabase.storage.from('fotos-os').getPublicUrl(fileName)
           urls.push(urlData.publicUrl)
         }
-      } catch (e) {
-        console.error('Erro upload', e)
-      }
+      } catch (e) {}
     }
     return urls
   }
@@ -393,8 +381,13 @@ export default function OrdensPage() {
         endereco: enderecoLoja,
         cidade: cidadeLoja
       }).select().single()
-      selectedLojaId = data.id
+      if (data) selectedLojaId = data.id
       fetchLojas()
+    }
+
+    if (!selectedLojaId && !novaLoja) {
+      alert('Selecione uma loja')
+      return
     }
 
     if (editandoId) {
@@ -715,10 +708,7 @@ export default function OrdensPage() {
 
             <div className="space-y-3">
               {ordens.map((os) => (
-                <div 
-                  key={os.id} 
-                  className="bg-white rounded-2xl shadow-sm p-4"
-                >
+                <div key={os.id} className="bg-white rounded-2xl shadow-sm p-4">
                   <div className="flex justify-between items-start">
                     <div onClick={() => setOsAberta(os)} className="cursor-pointer flex-1">
                       <h3 className="font-semibold">{os.numero}</h3>
@@ -733,25 +723,10 @@ export default function OrdensPage() {
                       }`}>
                         {getStatus(os) === 'concluida' ? 'Concluída' : 'Em andamento'}
                       </span>
-                      <button
-                        onClick={() => editarOS(os)}
-                        className="text-xs text-blue-500"
-                      >
-                        ✏️ Editar
-                      </button>
-                      <button
-                        onClick={() => gerarPDF(os)}
-                        className="text-xs text-orange-500"
-                      >
-                        📄 PDF
-                      </button>
+                      <button onClick={() => editarOS(os)} className="text-xs text-blue-500">✏️ Editar</button>
+                      <button onClick={() => gerarPDF(os)} className="text-xs text-orange-500">📄 PDF</button>
                       {isAdmin && (
-                        <button
-                          onClick={() => excluirOS(os.id)}
-                          className="text-xs text-red-500"
-                        >
-                          🗑️ Excluir
-                        </button>
+                        <button onClick={() => excluirOS(os.id)} className="text-xs text-red-500">🗑️ Excluir</button>
                       )}
                     </div>
                   </div>
@@ -800,12 +775,7 @@ export default function OrdensPage() {
                           <p className="text-xs text-gray-400">{item.local}</p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={item.feito}
-                            readOnly
-                            className="w-5 h-5"
-                          />
+                          <input type="checkbox" checked={item.feito} readOnly className="w-5 h-5" />
                           <span className="text-sm">Feito</span>
                         </div>
                       </div>
@@ -836,31 +806,11 @@ export default function OrdensPage() {
             </div>
 
             <div className="p-4 border-t flex gap-2">
-              <button 
-                onClick={() => setOsAberta(null)}
-                className="flex-1 py-2 border rounded-xl text-sm"
-              >
-                Fechar
-              </button>
-              <button 
-                onClick={() => editarOS(osAberta)}
-                className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm"
-              >
-                Editar
-              </button>
-              <button 
-                onClick={() => gerarPDF(osAberta)}
-                className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm"
-              >
-                Gerar PDF
-              </button>
+              <button onClick={() => setOsAberta(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
+              <button onClick={() => editarOS(osAberta)} className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm">Editar</button>
+              <button onClick={() => gerarPDF(osAberta)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
               {isAdmin && (
-                <button 
-                  onClick={() => excluirOS(osAberta.id)}
-                  className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm"
-                >
-                  🗑️
-                </button>
+                <button onClick={() => excluirOS(osAberta.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">🗑️</button>
               )}
             </div>
           </div>
@@ -868,10 +818,7 @@ export default function OrdensPage() {
       </main>
 
       {fotoAmpliada && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50"
-          onClick={() => setFotoAmpliada(null)}
-        >
+        <div className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50" onClick={() => setFotoAmpliada(null)}>
           <img src={fotoAmpliada} alt="" className="max-w-full max-h-full p-4" />
           <button className="absolute top-4 right-4 text-white text-3xl">×</button>
         </div>
