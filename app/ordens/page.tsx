@@ -9,14 +9,17 @@ export default function OrdensPage() {
   const [tiposServico, setTiposServico] = useState<any[]>([])
   const [lojaId, setLojaId] = useState('')
   const [buscaLoja, setBuscaLoja] = useState('')
+  const [buscaOS, setBuscaOS] = useState('')
   const [observacoes, setObservacoes] = useState('')
   const [nomeGerente, setNomeGerente] = useState('')
   const [executadoPor, setExecutadoPor] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
-  const [itens, setItens] = useState([{ descricao: '', local: '', fotos: [] as string[], feito: false }])
+  const [itens, setItens] = useState<any[]>([{ descricao: '', local: '', fotos: [], feito: false }])
+  const [osAberta, setOsAberta] = useState<any | null>(null)
   const [userRole, setUserRole] = useState('')
   const [userName, setUserName] = useState('')
   const [mensagem, setMensagem] = useState('')
+  const [salvando, setSalvando] = useState(false)
   const [novoTipo, setNovoTipo] = useState('')
   const [mostrarTipos, setMostrarTipos] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -25,24 +28,20 @@ export default function OrdensPage() {
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) {
-        const role = data.user.user_metadata?.funcao || ''
-        const nome = data.user.user_metadata?.nome || data.user.email?.split('@')[0] || 'Usuário'
-        setUserRole(role)
-        setUserName(nome)
+        setUserRole(data.user.user_metadata?.funcao || '')
+        setUserName(data.user.user_metadata?.nome || data.user.email?.split('@')[0] || 'Usuário')
       }
     })
-    carregarDados()
+    carregar()
   }, [])
 
-  const carregarDados = async () => {
-    const { data: lojasData } = await supabase.from('lojas').select('*').order('nome')
-    setLojas(lojasData || [])
-
-    const { data: tiposData } = await supabase.from('tipos_servico').select('*').order('nome')
-    setTiposServico(tiposData || [])
-
-    const { data: osData } = await supabase.from('ordens_servico').select('*, lojas(nome, endereco)').order('created_at', { ascending: false })
-    setOrdens(osData || [])
+  const carregar = async () => {
+    const { data: l } = await supabase.from('lojas').select('*').order('nome')
+    setLojas(l || [])
+    const { data: t } = await supabase.from('tipos_servico').select('*').order('nome')
+    setTiposServico(t || [])
+    const { data: o } = await supabase.from('ordens_servico').select('*, lojas(nome, endereco, cidade)').order('created_at', { ascending: false })
+    setOrdens(o || [])
   }
 
   const isAdmin = userRole === 'ceo' || userRole === 'gerente'
@@ -51,55 +50,58 @@ export default function OrdensPage() {
     if (!novoTipo.trim()) return
     await supabase.from('tipos_servico').insert({ nome: novoTipo.trim() })
     setNovoTipo('')
-    carregarDados()
+    setMensagem('Serviço adicionado')
+    setTimeout(() => setMensagem(''), 2000)
+    carregar()
   }
 
-  const addItem = () => {
-    setItens([...itens, { descricao: '', local: '', fotos: [], feito: false }])
+  const addItem = () => setItens([...itens, { descricao: '', local: '', fotos: [], feito: false }])
+
+  const updateItem = (i: number, field: string, value: any) => {
+    const n = [...itens]
+    n[i] = { ...n[i], [field]: value }
+    setItens(n)
   }
 
-  const updateItem = (index: number, field: string, value: any) => {
-    const novos = [...itens]
-    novos[index] = { ...novos[index], [field]: value }
-    setItens(novos)
-  }
-
-  const addFoto = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = (ev) => {
-      const base64 = ev.target?.result as string
-      const novos = [...itens]
-      novos[index].fotos.push(base64)
-      setItens(novos)
-    }
-    reader.readAsDataURL(file)
+  const addFoto = (i: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files) return
+    Array.from(files).forEach(file => {
+      const reader = new FileReader()
+      reader.onload = (ev) => {
+        const n = [...itens]
+        n[i].fotos.push(ev.target?.result as string)
+        setItens(n)
+      }
+      reader.readAsDataURL(file)
+    })
   }
 
   const startDraw = (e: any) => {
     setIsDrawing(true)
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
+    const c = canvasRef.current
+    if (!c) return
+    const ctx = c.getContext('2d')
     if (!ctx) return
-    const rect = canvas.getBoundingClientRect()
-    const x = e.touches ? e.touches[0].clientX - rect.left : e.clientX - rect.left
-    const y = e.touches ? e.touches[0].clientY - rect.top : e.clientY - rect.top
+    const r = c.getBoundingClientRect()
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left
+    const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top
     ctx.beginPath()
     ctx.moveTo(x, y)
   }
 
   const draw = (e: any) => {
     if (!isDrawing) return
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
+    const c = canvasRef.current
+    if (!c) return
+    const ctx = c.getContext('2d')
     if (!ctx) return
-    const rect = canvas.getBoundingClientRect()
-    const x = e.touches ? e.touches[0].clientX - rect.left : e.clientX - rect.left
-    const y = e.touches ? e.touches[0].clientY - rect.top : e.clientY - rect.top
+    const r = c.getBoundingClientRect()
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left
+    const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top
     ctx.lineTo(x, y)
+    ctx.strokeStyle = '#000'
+    ctx.lineWidth = 2
     ctx.stroke()
   }
 
@@ -112,32 +114,30 @@ export default function OrdensPage() {
     const doc = new jsPDF()
     doc.setFontSize(16)
     doc.text('RELATÓRIO', 105, 20, { align: 'center' })
-    doc.setFontSize(12)
+    doc.setFontSize(11)
     doc.text('Nº ' + (os.numero || ''), 105, 28, { align: 'center' })
-    doc.text(os.lojas?.nome || '', 15, 40)
-    doc.text(os.lojas?.endereco || '', 15, 48)
-    
-    let y = 60
-    os.itens?.forEach((item: any, i: number) => {
-      doc.text((i+1) + '. ' + (item.descricao || 'Serviço'), 15, y)
+    doc.text(os.lojas?.nome || 'Loja', 15, 42)
+    doc.text(os.lojas?.endereco || '', 15, 50)
+    let y = 65
+    doc.text('Serviços:', 15, y)
+    y += 8
+    os.itens?.forEach((item: any, idx: number) => {
+      if (y > 270) { doc.addPage(); y = 20 }
+      doc.text(`${idx + 1}. ${item.descricao || 'Serviço'}`, 15, y)
+      if (item.local) { y += 5; doc.text(`   Local: ${item.local}`, 15, y) }
       y += 8
     })
-
-    if (os.nome_gerente) {
-      doc.text('Gerente: ' + os.nome_gerente, 15, y + 10)
-    }
-    doc.save((os.numero || 'os') + '.pdf')
+    if (os.observacoes) { y += 5; doc.text('Obs: ' + os.observacoes, 15, y); y += 8 }
+    if (os.nome_gerente) doc.text('Gerente: ' + os.nome_gerente, 15, y + 10)
+    doc.save((os.numero || 'relatorio') + '.pdf')
   }
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!lojaId) {
-      setMensagem('Selecione uma loja')
-      return
-    }
-
+    if (!lojaId) { setMensagem('Selecione uma loja'); return }
+    setSalvando(true)
     const numero = 'OS-' + Date.now().toString().slice(-6)
-    const { data } = await supabase.from('ordens_servico').insert({
+    const { error } = await supabase.from('ordens_servico').insert({
       loja_id: lojaId,
       numero,
       observacoes,
@@ -145,119 +145,167 @@ export default function OrdensPage() {
       executado_por: executadoPor,
       assinatura,
       criado_por: userName,
-      itens: itens.filter(i => i.descricao)
-    }).select().single()
-
-    if (data) {
-      setMensagem('OS criada!')
-      setItens([{ descricao: '', local: '', fotos: [], feito: false }])
-      setObservacoes('')
-      setNomeGerente('')
-      setExecutadoPor('')
-      carregarDados()
-    }
+      itens: itens.filter(i => i.descricao || i.fotos.length > 0)
+    })
+    setSalvando(false)
+    if (error) { setMensagem('Erro ao salvar'); return }
+    setMensagem('OS criada com sucesso!')
+    setItens([{ descricao: '', local: '', fotos: [], feito: false }])
+    setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setLojaId('')
+    carregar()
   }
 
   const lojasFiltradas = lojas.filter(l => 
-    l.nome?.toLowerCase().includes(buscaLoja.toLowerCase()) ||
-    l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
+    (l.nome || '').toLowerCase().includes(buscaLoja.toLowerCase()) ||
+    (l.endereco || '').toLowerCase().includes(buscaLoja.toLowerCase())
+  )
+
+  const ordensFiltradas = ordens.filter(os =>
+    (os.numero || '').toLowerCase().includes(buscaOS.toLowerCase()) ||
+    (os.lojas?.nome || '').toLowerCase().includes(buscaOS.toLowerCase())
   )
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-black text-white p-4">
+    <div className="min-h-screen bg-gray-50 pb-20">
+      <header className="bg-black text-white px-4 py-3 flex justify-between items-center">
         <a href="/dashboard" className="text-orange-400">← Voltar</a>
-        <h1 className="text-center font-bold">Ordens de Serviço</h1>
+        <h1 className="font-bold">Ordens de Serviço</h1>
+        <div className="w-12"></div>
       </header>
 
       <div className="p-4">
-        {mensagem && <div className="bg-green-100 p-3 rounded mb-4 text-center">{mensagem}</div>}
+        {mensagem && <div className="bg-green-100 text-green-700 p-3 rounded-xl mb-4 text-center text-sm">{mensagem}</div>}
 
         {isAdmin && (
-          <div className="bg-white rounded-xl p-4 mb-4">
-            <button onClick={() => setMostrarTipos(!mostrarTipos)} className="font-semibold w-full text-left">
-              Tipos de Serviço ({tiposServico.length}) {mostrarTipos ? '▲' : '▼'}
+          <div className="bg-white rounded-2xl shadow-sm mb-4 p-4">
+            <button type="button" onClick={() => setMostrarTipos(!mostrarTipos)} className="w-full text-left font-semibold flex justify-between">
+              <span>Tipos de Serviço ({tiposServico.length})</span>
+              <span>{mostrarTipos ? '▲' : '▼'}</span>
             </button>
             {mostrarTipos && (
               <div className="mt-3">
-                <div className="flex gap-2">
-                  <input value={novoTipo} onChange={e => setNovoTipo(e.target.value)} placeholder="Novo serviço" className="flex-1 border rounded px-3 py-2" />
-                  <button onClick={addTipo} className="bg-orange-500 text-white px-4 rounded">Add</button>
+                <div className="flex gap-2 mb-2">
+                  <input value={novoTipo} onChange={e => setNovoTipo(e.target.value)} placeholder="Novo tipo de serviço" className="flex-1 border rounded-lg px-3 py-2 text-sm" />
+                  <button type="button" onClick={addTipo} className="bg-orange-500 text-white px-4 py-2 rounded-lg text-sm">Adicionar</button>
                 </div>
-                <div className="mt-2 max-h-40 overflow-auto">
-                  {tiposServico.map(t => (
-                    <div key={t.id} className="py-1 border-b text-sm">{t.nome}</div>
-                  ))}
+                <div className="max-h-40 overflow-y-auto">
+                  {tiposServico.map(t => <div key={t.id} className="py-1 border-b text-sm">{t.nome}</div>)}
+                  {tiposServico.length === 0 && <p className="text-sm text-gray-400">Nenhum cadastrado</p>}
                 </div>
               </div>
             )}
           </div>
         )}
 
-        <form onSubmit={salvar} className="bg-white rounded-xl p-4 mb-4">
-          <h2 className="font-semibold mb-3">Nova OS</h2>
-          
-          <input value={buscaLoja} onChange={e => setBuscaLoja(e.target.value)} placeholder="Buscar loja..." className="w-full border rounded px-3 py-2 mb-2" />
-          <select value={lojaId} onChange={e => setLojaId(e.target.value)} className="w-full border rounded px-3 py-2 mb-3">
+        <form onSubmit={salvar} className="bg-white rounded-2xl shadow-sm mb-4 p-4">
+          <h2 className="font-semibold mb-4">Nova Ordem de Serviço</h2>
+          <input value={buscaLoja} onChange={e => setBuscaLoja(e.target.value)} placeholder="Buscar loja..." className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
+          <select value={lojaId} onChange={e => setLojaId(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm mb-3">
             <option value="">Selecione a loja</option>
-            {lojasFiltradas.map(l => (
-              <option key={l.id} value={l.id}>{l.nome} - {l.endereco}</option>
-            ))}
+            {lojasFiltradas.map(l => <option key={l.id} value={l.id}>{l.nome} - {l.endereco}</option>)}
           </select>
 
+          <div className="flex justify-between items-center mb-2">
+            <span className="font-medium text-sm">Serviços</span>
+            <button type="button" onClick={addItem} className="text-orange-500 text-sm">+ Adicionar</button>
+          </div>
+
           {itens.map((item, i) => (
-            <div key={i} className="border rounded p-3 mb-3">
+            <div key={i} className="border rounded-xl p-3 mb-3">
               <div className="flex items-center gap-2 mb-2">
-                <span className="bg-orange-100 text-orange-600 w-7 h-7 rounded-full flex items-center justify-center text-sm">{i+1}</span>
+                <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm">{i + 1}</div>
                 {tiposServico.length > 0 ? (
-                  <select value={item.descricao} onChange={e => updateItem(i, 'descricao', e.target.value)} className="flex-1 border rounded px-2 py-1">
+                  <select value={item.descricao} onChange={e => updateItem(i, 'descricao', e.target.value)} className="flex-1 border rounded-lg px-3 py-2 text-sm">
                     <option value="">Selecione o serviço</option>
                     {tiposServico.map(t => <option key={t.id} value={t.nome}>{t.nome}</option>)}
                   </select>
                 ) : (
-                  <input value={item.descricao} onChange={e => updateItem(i, 'descricao', e.target.value)} placeholder="Serviço" className="flex-1 border rounded px-2 py-1" />
+                  <input value={item.descricao} onChange={e => updateItem(i, 'descricao', e.target.value)} placeholder="Nome do serviço" className="flex-1 border rounded-lg px-3 py-2 text-sm" />
                 )}
               </div>
-              <input value={item.local} onChange={e => updateItem(i, 'local', e.target.value)} placeholder="Local" className="w-full border rounded px-2 py-1 mb-2 text-sm" />
-              <label className="bg-orange-500 text-white px-3 py-1 rounded text-sm cursor-pointer inline-block">
-                Tirar Foto
-                <input type="file" accept="image/*" capture="environment" onChange={e => addFoto(i, e)} className="hidden" />
-              </label>
-              {item.fotos.length > 0 && <span className="ml-2 text-sm text-green-600">{item.fotos.length} foto(s)</span>}
+              <input value={item.local} onChange={e => updateItem(i, 'local', e.target.value)} placeholder="Local (opcional)" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
+              <div className="flex gap-2">
+                <label className="bg-orange-500 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer">
+                  Tirar Foto
+                  <input type="file" accept="image/*" capture="environment" onChange={e => addFoto(i, e)} className="hidden" />
+                </label>
+                <label className="bg-gray-600 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer">
+                  Escolher Fotos
+                  <input type="file" accept="image/*" multiple onChange={e => addFoto(i, e)} className="hidden" />
+                </label>
+              </div>
+              {item.fotos.length > 0 && (
+                <div className="flex gap-2 mt-2 flex-wrap">
+                  {item.fotos.map((f: string, fi: number) => <img key={fi} src={f} className="w-16 h-16 object-cover rounded" />)}
+                </div>
+              )}
               <label className="flex items-center gap-2 mt-2 text-sm">
                 <input type="checkbox" checked={item.feito} disabled={item.fotos.length === 0} onChange={e => updateItem(i, 'feito', e.target.checked)} />
-                Feito
+                Feito {item.fotos.length === 0 && <span className="text-gray-400 text-xs">(precisa de foto)</span>}
               </label>
             </div>
           ))}
-          <button type="button" onClick={addItem} className="text-orange-500 text-sm mb-3">+ Adicionar serviço</button>
 
-          <input value={nomeGerente} onChange={e => setNomeGerente(e.target.value)} placeholder="Nome do gerente" className="w-full border rounded px-3 py-2 mb-2" />
-          <input value={executadoPor} onChange={e => setExecutadoPor(e.target.value)} placeholder="Executado por" className="w-full border rounded px-3 py-2 mb-2" />
-          <textarea value={observacoes} onChange={e => setObservacoes(e.target.value)} placeholder="Observações" className="w-full border rounded px-3 py-2 mb-2" rows={2} />
+          <input value={nomeGerente} onChange={e => setNomeGerente(e.target.value)} placeholder="Nome do gerente" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
+          <input value={executadoPor} onChange={e => setExecutadoPor(e.target.value)} placeholder="Executado por" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
+          <textarea value={observacoes} onChange={e => setObservacoes(e.target.value)} placeholder="Observações" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" rows={2} />
 
           <div className="mb-3">
-            <p className="text-sm mb-1">Assinatura:</p>
-            <canvas ref={canvasRef} width={280} height={80} className="border rounded w-full" onMouseDown={startDraw} onMouseMove={draw} onMouseUp={stopDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw} />
+            <p className="text-sm mb-1">Assinatura do gerente:</p>
+            <canvas ref={canvasRef} width={300} height={100} className="border rounded-lg bg-white w-full"
+              onMouseDown={startDraw} onMouseMove={draw} onMouseUp={stopDraw} onMouseLeave={stopDraw}
+              onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw} />
           </div>
 
-          <button type="submit" className="w-full bg-orange-500 text-white py-3 rounded-xl font-medium">Criar OS</button>
+          <button type="submit" disabled={salvando} className="w-full bg-orange-500 text-white py-3 rounded-xl font-medium disabled:opacity-50">
+            {salvando ? 'Salvando...' : 'Criar OS'}
+          </button>
         </form>
 
-        <div className="space-y-2">
-          {ordens.map(os => (
-            <div key={os.id} className="bg-white rounded-xl p-4">
-              <div className="flex justify-between">
-                <div>
-                  <p className="font-semibold">{os.numero}</p>
+        <input value={buscaOS} onChange={e => setBuscaOS(e.target.value)} placeholder="Pesquisar OS..." className="w-full border rounded-lg px-3 py-2 text-sm bg-white mb-4" />
+
+        <div className="space-y-3">
+          {ordensFiltradas.map(os => (
+            <div key={os.id} className="bg-white rounded-2xl shadow-sm p-4">
+              <div className="flex justify-between items-start">
+                <div onClick={() => setOsAberta(os)} className="cursor-pointer flex-1">
+                  <h3 className="font-semibold">{os.numero}</h3>
                   <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
                   <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
                 </div>
-                <button onClick={() => gerarPDF(os)} className="text-orange-500 text-sm">PDF</button>
+                <button onClick={() => gerarPDF(os)} className="text-xs text-orange-500">PDF</button>
               </div>
             </div>
           ))}
         </div>
+
+        {osAberta && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-2xl w-full max-w-md max-h-[80vh] overflow-auto">
+              <div className="p-4 border-b flex justify-between items-center">
+                <div>
+                  <h2 className="font-semibold">{osAberta.numero}</h2>
+                  <p className="text-sm text-gray-500">{osAberta.lojas?.nome}</p>
+                </div>
+                <button onClick={() => setOsAberta(null)} className="text-2xl text-gray-400">×</button>
+              </div>
+              <div className="p-4">
+                {osAberta.itens?.map((item: any, i: number) => (
+                  <div key={i} className="mb-3 p-3 border rounded-xl">
+                    <p className="font-medium">{i + 1}. {item.descricao}</p>
+                    {item.local && <p className="text-sm text-gray-500">Local: {item.local}</p>}
+                    {item.feito && <span className="text-xs text-green-600">✓ Feito</span>}
+                  </div>
+                ))}
+                {osAberta.nome_gerente && <p className="text-sm mt-2"><strong>Gerente:</strong> {osAberta.nome_gerente}</p>}
+              </div>
+              <div className="p-4 border-t flex gap-2">
+                <button onClick={() => setOsAberta(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
+                <button onClick={() => gerarPDF(osAberta)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
