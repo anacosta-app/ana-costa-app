@@ -81,21 +81,28 @@ export default function OrdensPage() {
 
   const lojasFiltradas = lojas.filter(l => 
     l.nome.toLowerCase().includes(buscaLoja.toLowerCase()) ||
-    l.endereco?.toLowerCase().includes(buscaLoja.toLowerCase())
+    (l.endereco || '').toLowerCase().includes(buscaLoja.toLowerCase())
   )
 
   const ordensFiltradas = ordens.filter(os => 
-    os.numero?.toLowerCase().includes(buscaOS.toLowerCase()) ||
-    os.lojas?.nome?.toLowerCase().includes(buscaOS.toLowerCase()) ||
-    os.lojas?.endereco?.toLowerCase().includes(buscaOS.toLowerCase())
+    (os.numero || '').toLowerCase().includes(buscaOS.toLowerCase()) ||
+    (os.lojas?.nome || '').toLowerCase().includes(buscaOS.toLowerCase()) ||
+    (os.lojas?.endereco || '').toLowerCase().includes(buscaOS.toLowerCase())
   )
 
   const isAdmin = userRole === 'ceo' || userRole === 'gerente'
 
   const addTipoServico = async () => {
     if (!novoTipo.trim()) return
-    await supabase.from('tipos_servico').insert({ nome: novoTipo.trim() })
+    const { error } = await supabase.from('tipos_servico').insert({ nome: novoTipo.trim() })
+    if (error) {
+      setMensagem('Erro ao salvar serviço')
+      setTimeout(() => setMensagem(''), 3000)
+      return
+    }
     setNovoTipo('')
+    setMensagem('Serviço adicionado!')
+    setTimeout(() => setMensagem(''), 2000)
     fetchTiposServico()
   }
 
@@ -241,7 +248,7 @@ export default function OrdensPage() {
 
     doc.setFontSize(10)
     doc.setFont('helvetica', 'normal')
-    doc.text('Nº ' + os.numero, 105, 55, { align: 'center' })
+    doc.text('Nº ' + (os.numero || ''), 105, 55, { align: 'center' })
 
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
@@ -304,7 +311,7 @@ export default function OrdensPage() {
     const dataFormatada = new Date(os.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
     doc.text(dataFormatada, 15, y)
 
-    doc.save(os.numero + '.pdf')
+    doc.save((os.numero || 'relatorio') + '.pdf')
   }
 
   const uploadFotosItem = async (osId: string, itemIndex: number, fotos: string[]) => {
@@ -495,19 +502,22 @@ export default function OrdensPage() {
                         Adicionar
                       </button>
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1 max-h-40 overflow-y-auto">
                       {tiposServico.map((t) => (
                         <div key={t.id} className="flex justify-between items-center py-1 border-b">
                           <span className="text-sm">{t.nome}</span>
                           <button 
                             type="button" 
                             onClick={() => excluirTipoServico(t.id)}
-                            className="text-red-400 text-sm"
+                            className="text-red-400 text-sm px-2"
                           >
                             ×
                           </button>
                         </div>
                       ))}
+                      {tiposServico.length === 0 && (
+                        <p className="text-sm text-gray-400">Nenhum serviço cadastrado</p>
+                      )}
                     </div>
                   </div>
                 )}
