@@ -57,8 +57,10 @@ export default function OrdensPage() {
   }
 
   const fetchTiposServico = async () => {
-    const { data } = await supabase.from('tipos_servico').select('*').order('nome')
-    setTiposServico(data || [])
+    const { data, error } = await supabase.from('tipos_servico').select('*').order('nome')
+    if (!error && data) {
+      setTiposServico(data)
+    }
   }
 
   const fetchOrdens = async (role?: string, nome?: string) => {
@@ -96,8 +98,8 @@ export default function OrdensPage() {
     if (!novoTipo.trim()) return
     const { error } = await supabase.from('tipos_servico').insert({ nome: novoTipo.trim() })
     if (error) {
-      setMensagem('Erro ao salvar serviço')
-      setTimeout(() => setMensagem(''), 3000)
+      setMensagem('Erro ao salvar serviço: ' + error.message)
+      setTimeout(() => setMensagem(''), 4000)
       return
     }
     setNovoTipo('')
@@ -147,6 +149,9 @@ export default function OrdensPage() {
   const removeFotoItem = (itemIndex: number, fotoIndex: number) => {
     const novos = [...itens]
     novos[itemIndex].fotos = novos[itemIndex].fotos.filter((_, i) => i !== fotoIndex)
+    if (novos[itemIndex].fotos.length === 0) {
+      novos[itemIndex].feito = false
+    }
     setItens(novos)
   }
 
@@ -480,7 +485,7 @@ export default function OrdensPage() {
                   onClick={() => setMostrarTipos(!mostrarTipos)}
                   className="w-full text-left font-semibold flex justify-between items-center"
                 >
-                  <span>Tipos de Serviço</span>
+                  <span>Tipos de Serviço ({tiposServico.length})</span>
                   <span>{mostrarTipos ? '▲' : '▼'}</span>
                 </button>
                 
@@ -516,7 +521,7 @@ export default function OrdensPage() {
                         </div>
                       ))}
                       {tiposServico.length === 0 && (
-                        <p className="text-sm text-gray-400">Nenhum serviço cadastrado</p>
+                        <p className="text-sm text-gray-400">Nenhum serviço cadastrado ainda</p>
                       )}
                     </div>
                   </div>
@@ -585,7 +590,7 @@ export default function OrdensPage() {
                         ) : (
                           <input
                             type="text"
-                            placeholder="Nome do serviço"
+                            placeholder="Nome do serviço (cadastre os tipos acima)"
                             value={item.descricao}
                             onChange={(e) => updateItem(index, 'descricao', e.target.value)}
                             className="flex-1 border rounded-lg px-3 py-2 text-sm"
@@ -615,179 +620,4 @@ export default function OrdensPage() {
                             className="hidden"
                           />
                         </label>
-                        <label className="bg-gray-600 text-white px-3 py-1.5 rounded-lg text-sm cursor-pointer inline-block">
-                          Escolher Fotos
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={(e) => addFotoItem(index, e)}
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
-
-                      {item.fotos.length > 0 && (
-                        <div className="flex gap-2 mt-2 flex-wrap">
-                          {item.fotos.map((foto, fotoIndex) => (
-                            <div key={fotoIndex} className="relative">
-                              <img src={foto} className="w-16 h-16 object-cover rounded" />
-                              <button type="button" onClick={() => removeFotoItem(index, fotoIndex)} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 text-xs">×</button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <label className="flex items-center gap-2 mt-2 text-sm">
-                        <input type="checkbox" checked={item.feito} onChange={(e) => updateItem(index, 'feito', e.target.checked)} />
-                        Feito
-                      </label>
-                    </div>
-                  ))}
-                </div>
-
-                <input type="text" placeholder="Nome do gerente" value={nomeGerente} onChange={(e) => setNomeGerente(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" />
-                <input type="text" placeholder="Executado por" value={executadoPor} onChange={(e) => setExecutadoPor(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" />
-
-                <textarea placeholder="Observações" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" rows={2} />
-
-                <div>
-                  <p className="text-sm mb-1">Assinatura do gerente:</p>
-                  <canvas
-                    ref={canvasRef}
-                    width={300}
-                    height={100}
-                    className="border rounded-lg bg-white w-full"
-                    onMouseDown={startDraw}
-                    onMouseMove={draw}
-                    onMouseUp={stopDraw}
-                    onMouseLeave={stopDraw}
-                    onTouchStart={startDraw}
-                    onTouchMove={draw}
-                    onTouchEnd={stopDraw}
-                  />
-                  <button type="button" onClick={clearAssinatura} className="text-sm text-gray-500 mt-1">Limpar</button>
-                </div>
-              </div>
-
-              <button type="submit" disabled={salvando} className="w-full mt-4 bg-orange-500 text-white py-3 rounded-xl font-medium disabled:opacity-50">
-                {salvando ? 'Salvando...' : editandoId ? 'Salvar Alterações' : 'Criar OS'}
-              </button>
-              {editandoId && (
-                <button type="button" onClick={() => setEditandoId(null)} className="w-full mt-2 py-2 border rounded-xl text-sm">Cancelar</button>
-              )}
-            </form>
-
-            <div className="mb-4">
-              <input
-                type="text"
-                placeholder="Pesquisar OS por número, loja ou endereço..."
-                value={buscaOS}
-                onChange={(e) => setBuscaOS(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
-              />
-            </div>
-
-            <div className="space-y-3">
-              {ordensFiltradas.map((os) => (
-                <div key={os.id} className="bg-white rounded-2xl shadow-sm p-4">
-                  <div className="flex justify-between items-start">
-                    <div onClick={() => setOsAberta(os)} className="cursor-pointer flex-1">
-                      <h3 className="font-semibold">{os.numero}</h3>
-                      <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
-                      <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
-                      {isAdmin && os.criado_por && (
-                        <p className="text-xs text-orange-600 mt-1">Criado por: {os.criado_por}</p>
-                      )}
-                      {isAdmin && os.executado_por && (
-                        <p className="text-xs text-blue-600 mt-1">Executado por: {os.executado_por}</p>
-                      )}
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <span className={'text-xs px-2 py-1 rounded-full ' + (getStatus(os) === 'concluida' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600')}>
-                        {getStatus(os) === 'concluida' ? 'Concluída' : 'Em andamento'}
-                      </span>
-                      <button onClick={() => editarOS(os)} className="text-xs text-blue-500">Editar</button>
-                      <button onClick={() => gerarPDF(os)} className="text-xs text-orange-500">PDF</button>
-                      {isAdmin && (
-                        <button onClick={() => excluirOS(os.id)} className="text-xs text-red-500">Excluir</button>
-                      )}
-                    </div>
-                  </div>
-                  <p className="text-xs text-gray-400 mt-2">
-                    {contarFeitos(os)} de {os.itens?.length || 0} itens feitos
-                  </p>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="bg-white rounded-2xl shadow-sm">
-            <div className="p-4 border-b flex justify-between items-center">
-              <div>
-                <h2 className="font-semibold">{osAberta.numero}</h2>
-                <p className="text-sm text-gray-500">{osAberta.lojas?.nome}</p>
-                <p className="text-xs text-gray-400">{osAberta.lojas?.endereco}</p>
-                {isAdmin && osAberta.criado_por && (
-                  <p className="text-xs text-orange-600 mt-1">Criado por: {osAberta.criado_por}</p>
-                )}
-                {isAdmin && osAberta.executado_por && (
-                  <p className="text-xs text-blue-600 mt-1">Executado por: {osAberta.executado_por}</p>
-                )}
-              </div>
-              <button onClick={() => setOsAberta(null)} className="text-gray-400 text-2xl">×</button>
-            </div>
-
-            <div className="p-4">
-              <div className="flex items-center gap-2 mb-4">
-                <span className={'text-xs px-2 py-1 rounded-full ' + (getStatus(osAberta) === 'concluida' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600')}>
-                  {getStatus(osAberta) === 'concluida' ? 'Concluída' : 'Em andamento'}
-                </span>
-                <span className="text-sm text-gray-500">
-                  {contarFeitos(osAberta)} de {osAberta.itens?.length || 0} itens feitos
-                </span>
-              </div>
-
-              {osAberta.itens?.map((item: any, index: number) => (
-                <div key={index} className="mb-4 p-4 border rounded-xl">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm font-medium">
-                      {index + 1}
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium">{item.descricao || 'Serviço'}</p>
-                      {item.local && <p className="text-sm text-gray-500">Local: {item.local}</p>}
-                      {item.feito && <span className="text-xs text-green-600">✓ Feito</span>}
-                    </div>
-                  </div>
-                  {item.fotos?.length > 0 && (
-                    <div className="flex gap-2 mt-2 flex-wrap">
-                      {item.fotos.map((foto: string, fotoIndex: number) => (
-                        <img key={fotoIndex} src={foto} className="w-20 h-20 object-cover rounded" />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              {osAberta.nome_gerente && (
-                <div className="mt-4 p-3 bg-gray-50 rounded-xl">
-                  <p className="text-sm"><strong>Gerente:</strong> {osAberta.nome_gerente}</p>
-                </div>
-              )}
-            </div>
-
-            <div className="p-4 border-t flex gap-2">
-              <button onClick={() => setOsAberta(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
-              <button onClick={() => editarOS(osAberta)} className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm">Editar</button>
-              <button onClick={() => gerarPDF(osAberta)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
-              {isAdmin && (
-                <button onClick={() => excluirOS(osAberta.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">Excluir</button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
+                        <label className="bg-gray-600 text-white px-3 py-
