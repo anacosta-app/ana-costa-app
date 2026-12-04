@@ -18,6 +18,7 @@ export default function OrdensPage() {
   const [osAberta, setOsAberta] = useState<any | null>(null)
   const [userRole, setUserRole] = useState('')
   const [userName, setUserName] = useState('')
+  const [editandoId, setEditandoId] = useState<string | null>(null)
   const [mensagem, setMensagem] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [novoTipo, setNovoTipo] = useState('')
@@ -57,6 +58,10 @@ export default function OrdensPage() {
 
   const addItem = () => setItens([...itens, { descricao: '', local: '', fotos: [], feito: false }])
 
+  const removeItem = (i: number) => {
+    if (itens.length > 1) setItens(itens.filter((_, idx) => idx !== i))
+  }
+
   const updateItem = (i: number, field: string, value: any) => {
     const n = [...itens]
     n[i] = { ...n[i], [field]: value }
@@ -75,6 +80,13 @@ export default function OrdensPage() {
       }
       reader.readAsDataURL(file)
     })
+  }
+
+  const removeFoto = (itemIndex: number, fotoIndex: number) => {
+    const n = [...itens]
+    n[itemIndex].fotos = n[itemIndex].fotos.filter((_: any, fi: number) => fi !== fotoIndex)
+    if (n[itemIndex].fotos.length === 0) n[itemIndex].feito = false
+    setItens(n)
   }
 
   const startDraw = (e: any) => {
@@ -110,6 +122,46 @@ export default function OrdensPage() {
     if (canvasRef.current) setAssinatura(canvasRef.current.toDataURL())
   }
 
+  const limparAssinatura = () => {
+    const c = canvasRef.current
+    if (!c) return
+    const ctx = c.getContext('2d')
+    if (ctx) ctx.clearRect(0, 0, c.width, c.height)
+    setAssinatura(null)
+  }
+
+  const editarOS = (os: any) => {
+    setEditandoId(os.id)
+    setLojaId(os.loja_id || '')
+    setObservacoes(os.observacoes || '')
+    setNomeGerente(os.nome_gerente || '')
+    setExecutadoPor(os.executado_por || '')
+    setAssinatura(os.assinatura || null)
+    setItens(os.itens?.length > 0 ? os.itens : [{ descricao: '', local: '', fotos: [], feito: false }])
+    setOsAberta(null)
+    window.scrollTo(0, 0)
+  }
+
+  const cancelarEdicao = () => {
+    setEditandoId(null)
+    setLojaId('')
+    setObservacoes('')
+    setNomeGerente('')
+    setExecutadoPor('')
+    setAssinatura(null)
+    setItens([{ descricao: '', local: '', fotos: [], feito: false }])
+    limparAssinatura()
+  }
+
+  const excluirOS = async (id: string) => {
+    if (!isAdmin) return
+    if (confirm('Tem certeza que deseja excluir esta OS?')) {
+      await supabase.from('ordens_servico').delete().eq('id', id)
+      if (osAberta?.id === id) setOsAberta(null)
+      carregar()
+    }
+  }
+
   const gerarPDF = (os: any) => {
     const doc = new jsPDF()
     doc.setFontSize(16)
@@ -136,22 +188,31 @@ export default function OrdensPage() {
     e.preventDefault()
     if (!lojaId) { setMensagem('Selecione uma loja'); return }
     setSalvando(true)
-    const numero = 'OS-' + Date.now().toString().slice(-6)
-    const { error } = await supabase.from('ordens_servico').insert({
+
+    const dados = {
       loja_id: lojaId,
-      numero,
       observacoes,
       nome_gerente: nomeGerente,
       executado_por: executadoPor,
       assinatura,
-      criado_por: userName,
       itens: itens.filter(i => i.descricao || i.fotos.length > 0)
-    })
-    setSalvando(false)
-    if (error) { setMensagem('Erro ao salvar'); return }
-    setMensagem('OS criada com sucesso!')
-    setItens([{ descricao: '', local: '', fotos: [], feito: false }])
-    setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setLojaId('')
+    }
+
+    if (editandoId) {
+      const { error } = await supabase.from('ordens_servico').update(dados).eq('id', editandoId)
+      setSalvando(false)
+      if (error) { setMensagem('Erro ao salvar'); return }
+      setMensagem('OS atualizada com sucesso!')
+      cancelarEdicao()
+    } else {
+      const numero = 'OS-' + Date.now().toString().slice(-6)
+      const { error } = await supabase.from('ordens_servico').insert({ ...dados, numero, criado_por: userName })
+      setSalvando(false)
+      if (error) { setMensagem('Erro ao salvar'); return }
+      setMensagem('OS criada com sucesso!')
+      setItens([{ descricao: '', local: '', fotos: [], feito: false }])
+      setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setLojaId('')
+    }
     carregar()
   }
 
@@ -198,7 +259,7 @@ export default function OrdensPage() {
         )}
 
         <form onSubmit={salvar} className="bg-white rounded-2xl shadow-sm mb-4 p-4">
-          <h2 className="font-semibold mb-4">Nova Ordem de Serviço</h2>
+          <h2 className="font-semibold mb-4">{editandoId ? 'Editar Ordem de Serviço' : 'Nova Ordem de Serviço'}</h2>
           <input value={buscaLoja} onChange={e => setBuscaLoja(e.target.value)} placeholder="Buscar loja..." className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
           <select value={lojaId} onChange={e => setLojaId(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm mb-3">
             <option value="">Selecione a loja</option>
@@ -222,6 +283,9 @@ export default function OrdensPage() {
                 ) : (
                   <input value={item.descricao} onChange={e => updateItem(i, 'descricao', e.target.value)} placeholder="Nome do serviço" className="flex-1 border rounded-lg px-3 py-2 text-sm" />
                 )}
+                {itens.length > 1 && (
+                  <button type="button" onClick={() => removeItem(i)} className="text-red-400 text-xl">×</button>
+                )}
               </div>
               <input value={item.local} onChange={e => updateItem(i, 'local', e.target.value)} placeholder="Local (opcional)" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
               <div className="flex gap-2">
@@ -236,7 +300,12 @@ export default function OrdensPage() {
               </div>
               {item.fotos.length > 0 && (
                 <div className="flex gap-2 mt-2 flex-wrap">
-                  {item.fotos.map((f: string, fi: number) => <img key={fi} src={f} className="w-16 h-16 object-cover rounded" />)}
+                  {item.fotos.map((f: string, fi: number) => (
+                    <div key={fi} className="relative">
+                      <img src={f} className="w-16 h-16 object-cover rounded" />
+                      <button type="button" onClick={() => removeFoto(i, fi)} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 text-xs">×</button>
+                    </div>
+                  ))}
                 </div>
               )}
               <label className="flex items-center gap-2 mt-2 text-sm">
@@ -255,11 +324,15 @@ export default function OrdensPage() {
             <canvas ref={canvasRef} width={300} height={100} className="border rounded-lg bg-white w-full"
               onMouseDown={startDraw} onMouseMove={draw} onMouseUp={stopDraw} onMouseLeave={stopDraw}
               onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw} />
+            <button type="button" onClick={limparAssinatura} className="text-sm text-gray-500 mt-1">Limpar</button>
           </div>
 
           <button type="submit" disabled={salvando} className="w-full bg-orange-500 text-white py-3 rounded-xl font-medium disabled:opacity-50">
-            {salvando ? 'Salvando...' : 'Criar OS'}
+            {salvando ? 'Salvando...' : editandoId ? 'Salvar Alterações' : 'Criar OS'}
           </button>
+          {editandoId && (
+            <button type="button" onClick={cancelarEdicao} className="w-full mt-2 py-2 border rounded-xl text-sm">Cancelar</button>
+          )}
         </form>
 
         <input value={buscaOS} onChange={e => setBuscaOS(e.target.value)} placeholder="Pesquisar OS..." className="w-full border rounded-lg px-3 py-2 text-sm bg-white mb-4" />
@@ -273,7 +346,13 @@ export default function OrdensPage() {
                   <p className="text-sm text-gray-500">{os.lojas?.nome}</p>
                   <p className="text-xs text-gray-400">{os.lojas?.endereco}</p>
                 </div>
-                <button onClick={() => gerarPDF(os)} className="text-xs text-orange-500">PDF</button>
+                <div className="flex flex-col items-end gap-1">
+                  <button onClick={() => editarOS(os)} className="text-xs text-blue-500">Editar</button>
+                  <button onClick={() => gerarPDF(os)} className="text-xs text-orange-500">PDF</button>
+                  {isAdmin && (
+                    <button onClick={() => excluirOS(os.id)} className="text-xs text-red-500">Excluir</button>
+                  )}
+                </div>
               </div>
             </div>
           ))}
@@ -301,7 +380,11 @@ export default function OrdensPage() {
               </div>
               <div className="p-4 border-t flex gap-2">
                 <button onClick={() => setOsAberta(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
-                <button onClick={() => gerarPDF(osAberta)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">Gerar PDF</button>
+                <button onClick={() => editarOS(osAberta)} className="flex-1 py-2 bg-blue-500 text-white rounded-xl text-sm">Editar</button>
+                <button onClick={() => gerarPDF(osAberta)} className="flex-1 py-2 bg-orange-500 text-white rounded-xl text-sm">PDF</button>
+                {isAdmin && (
+                  <button onClick={() => excluirOS(osAberta.id)} className="py-2 px-3 bg-red-500 text-white rounded-xl text-sm">Excluir</button>
+                )}
               </div>
             </div>
           </div>
