@@ -75,7 +75,7 @@ export default function OrdensPage() {
       const reader = new FileReader()
       reader.onload = (ev) => {
         const n = [...itens]
-        n[i].fotos.push(ev.target?.result as string)
+        n[i].fotos = [...n[i].fotos, ev.target?.result as string]
         setItens(n)
       }
       reader.readAsDataURL(file)
@@ -137,7 +137,7 @@ export default function OrdensPage() {
     setNomeGerente(os.nome_gerente || '')
     setExecutadoPor(os.executado_por || '')
     setAssinatura(os.assinatura || null)
-    setItens(os.itens?.length > 0 ? os.itens : [{ descricao: '', local: '', fotos: [], feito: false }])
+    setItens(os.itens?.length > 0 ? os.itens.map((it: any) => ({ ...it, fotos: it.fotos || [] })) : [{ descricao: '', local: '', fotos: [], feito: false }])
     setOsAberta(null)
     window.scrollTo(0, 0)
   }
@@ -164,23 +164,93 @@ export default function OrdensPage() {
 
   const gerarPDF = (os: any) => {
     const doc = new jsPDF()
+    const pageWidth = doc.internal.pageSize.getWidth()
+    
+    // Header
+    doc.setFillColor(0, 0, 0)
+    doc.rect(0, 0, pageWidth, 35, 'F')
+    doc.setTextColor(255, 165, 0)
+    doc.setFontSize(18)
+    doc.text('PORTAS DE AÇO ANA COSTA', pageWidth / 2, 15, { align: 'center' })
+    doc.setFontSize(10)
+    doc.setTextColor(255, 255, 255)
+    doc.text('Tel: (13) 99627-1683', pageWidth / 2, 23, { align: 'center' })
+    doc.text('portasdeacoanacosta@gmail.com', pageWidth / 2, 29, { align: 'center' })
+
+    // Título
+    doc.setTextColor(0, 0, 0)
     doc.setFontSize(16)
-    doc.text('RELATÓRIO', 105, 20, { align: 'center' })
+    doc.text('RELATÓRIO DE SERVIÇO', pageWidth / 2, 48, { align: 'center' })
+    doc.setFontSize(12)
+    doc.text('Nº ' + (os.numero || ''), pageWidth / 2, 56, { align: 'center' })
+
+    // Dados da loja
     doc.setFontSize(11)
-    doc.text('Nº ' + (os.numero || ''), 105, 28, { align: 'center' })
-    doc.text(os.lojas?.nome || 'Loja', 15, 42)
-    doc.text(os.lojas?.endereco || '', 15, 50)
-    let y = 65
-    doc.text('Serviços:', 15, y)
-    y += 8
+    doc.setFont('helvetica', 'bold')
+    doc.text('LOJA:', 15, 70)
+    doc.setFont('helvetica', 'normal')
+    doc.text(os.lojas?.nome || '', 35, 70)
+    doc.setFont('helvetica', 'bold')
+    doc.text('ENDEREÇO:', 15, 78)
+    doc.setFont('helvetica', 'normal')
+    doc.text(os.lojas?.endereco || '', 45, 78)
+    if (os.lojas?.cidade) {
+      doc.text(os.lojas.cidade, 45, 84)
+    }
+
+    // Serviços
+    let y = 100
+    doc.setFont('helvetica', 'bold')
+    doc.text('SERVIÇOS REALIZADOS:', 15, y)
+    y += 10
+    doc.setFont('helvetica', 'normal')
+
     os.itens?.forEach((item: any, idx: number) => {
-      if (y > 270) { doc.addPage(); y = 20 }
+      if (y > 250) { doc.addPage(); y = 20 }
+      doc.setFont('helvetica', 'bold')
       doc.text(`${idx + 1}. ${item.descricao || 'Serviço'}`, 15, y)
-      if (item.local) { y += 5; doc.text(`   Local: ${item.local}`, 15, y) }
-      y += 8
+      doc.setFont('helvetica', 'normal')
+      y += 6
+      if (item.local) {
+        doc.text(`Local: ${item.local}`, 20, y)
+        y += 6
+      }
+      if (item.feito) {
+        doc.setTextColor(0, 128, 0)
+        doc.text('✓ Concluído', 20, y)
+        doc.setTextColor(0, 0, 0)
+        y += 6
+      }
+      y += 4
     })
-    if (os.observacoes) { y += 5; doc.text('Obs: ' + os.observacoes, 15, y); y += 8 }
-    if (os.nome_gerente) doc.text('Gerente: ' + os.nome_gerente, 15, y + 10)
+
+    // Observações
+    if (os.observacoes) {
+      y += 5
+      if (y > 250) { doc.addPage(); y = 20 }
+      doc.setFont('helvetica', 'bold')
+      doc.text('OBSERVAÇÕES:', 15, y)
+      y += 6
+      doc.setFont('helvetica', 'normal')
+      const obsLines = doc.splitTextToSize(os.observacoes, 180)
+      doc.text(obsLines, 15, y)
+      y += obsLines.length * 6
+    }
+
+    // Assinatura
+    y += 15
+    if (y > 250) { doc.addPage(); y = 20 }
+    doc.text('_________________________________', 15, y)
+    doc.text('Assinatura do Gerente', 15, y + 6)
+    if (os.nome_gerente) {
+      doc.text(os.nome_gerente, 15, y + 12)
+    }
+
+    // Rodapé
+    doc.setFontSize(8)
+    doc.setTextColor(150, 150, 150)
+    doc.text('Portas de Aço Ana Costa - Rua João Maria Horta, 30 - São Vicente/SP', pageWidth / 2, 285, { align: 'center' })
+
     doc.save((os.numero || 'relatorio') + '.pdf')
   }
 
@@ -195,20 +265,20 @@ export default function OrdensPage() {
       nome_gerente: nomeGerente,
       executado_por: executadoPor,
       assinatura,
-      itens: itens.filter(i => i.descricao || i.fotos.length > 0)
+      itens: itens.filter(i => i.descricao || (i.fotos && i.fotos.length > 0))
     }
 
     if (editandoId) {
       const { error } = await supabase.from('ordens_servico').update(dados).eq('id', editandoId)
       setSalvando(false)
-      if (error) { setMensagem('Erro ao salvar'); return }
+      if (error) { setMensagem('Erro ao salvar: ' + error.message); return }
       setMensagem('OS atualizada com sucesso!')
       cancelarEdicao()
     } else {
       const numero = 'OS-' + Date.now().toString().slice(-6)
       const { error } = await supabase.from('ordens_servico').insert({ ...dados, numero, criado_por: userName })
       setSalvando(false)
-      if (error) { setMensagem('Erro ao salvar'); return }
+      if (error) { setMensagem('Erro ao salvar: ' + error.message); return }
       setMensagem('OS criada com sucesso!')
       setItens([{ descricao: '', local: '', fotos: [], feito: false }])
       setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setLojaId('')
@@ -251,7 +321,7 @@ export default function OrdensPage() {
                 </div>
                 <div className="max-h-40 overflow-y-auto">
                   {tiposServico.map(t => <div key={t.id} className="py-1 border-b text-sm">{t.nome}</div>)}
-                  {tiposServico.length === 0 && <p className="text-sm text-gray-400">Nenhum cadastrado</p>}
+                  {tiposServico.length === 0 && <p className="text-sm text-gray-400">Nenhum cadastrado ainda</p>}
                 </div>
               </div>
             )}
@@ -273,28 +343,26 @@ export default function OrdensPage() {
 
           {itens.map((item, i) => (
             <div key={i} className="border rounded-xl p-3 mb-3">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm">{i + 1}</div>
-                <div className="flex-1">
-                  {tiposServico.length > 0 && (
-                    <select 
-                      value={tiposServico.find(t => t.nome === item.descricao) ? item.descricao : ''} 
-                      onChange={e => updateItem(i, 'descricao', e.target.value)} 
-                      className="w-full border rounded-lg px-3 py-2 text-sm mb-2"
-                    >
-                      <option value="">Selecionar serviço cadastrado</option>
-                      {tiposServico.map(t => <option key={t.id} value={t.nome}>{t.nome}</option>)}
-                    </select>
-                  )}
+              <div className="flex items-start gap-2 mb-2">
+                <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm mt-1">{i + 1}</div>
+                <div className="flex-1 space-y-2">
+                  <select 
+                    value={tiposServico.some(t => t.nome === item.descricao) ? item.descricao : ''} 
+                    onChange={e => updateItem(i, 'descricao', e.target.value)} 
+                    className="w-full border rounded-lg px-3 py-2 text-sm bg-orange-50"
+                  >
+                    <option value="">▼ Selecionar serviço cadastrado</option>
+                    {tiposServico.map(t => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+                  </select>
                   <input 
                     value={item.descricao} 
                     onChange={e => updateItem(i, 'descricao', e.target.value)} 
-                    placeholder="Ou digite o serviço" 
+                    placeholder="Ou digite o nome do serviço aqui" 
                     className="w-full border rounded-lg px-3 py-2 text-sm" 
                   />
                 </div>
                 {itens.length > 1 && (
-                  <button type="button" onClick={() => removeItem(i)} className="text-red-400 text-xl">×</button>
+                  <button type="button" onClick={() => removeItem(i)} className="text-red-400 text-xl mt-1">×</button>
                 )}
               </div>
               <input value={item.local} onChange={e => updateItem(i, 'local', e.target.value)} placeholder="Local (opcional)" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
@@ -308,19 +376,19 @@ export default function OrdensPage() {
                   <input type="file" accept="image/*" multiple onChange={e => addFoto(i, e)} className="hidden" />
                 </label>
               </div>
-              {item.fotos.length > 0 && (
+              {item.fotos && item.fotos.length > 0 && (
                 <div className="flex gap-2 mt-2 flex-wrap">
                   {item.fotos.map((f: string, fi: number) => (
                     <div key={fi} className="relative">
-                      <img src={f} className="w-16 h-16 object-cover rounded" />
+                      <img src={f} className="w-16 h-16 object-cover rounded" alt="" />
                       <button type="button" onClick={() => removeFoto(i, fi)} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 text-xs">×</button>
                     </div>
                   ))}
                 </div>
               )}
               <label className="flex items-center gap-2 mt-2 text-sm">
-                <input type="checkbox" checked={item.feito} disabled={item.fotos.length === 0} onChange={e => updateItem(i, 'feito', e.target.checked)} />
-                Feito {item.fotos.length === 0 && <span className="text-gray-400 text-xs">(precisa de foto)</span>}
+                <input type="checkbox" checked={item.feito} disabled={!item.fotos || item.fotos.length === 0} onChange={e => updateItem(i, 'feito', e.target.checked)} />
+                Feito {(!item.fotos || item.fotos.length === 0) && <span className="text-gray-400 text-xs">(precisa de foto)</span>}
               </label>
             </div>
           ))}
@@ -375,6 +443,7 @@ export default function OrdensPage() {
                 <div>
                   <h2 className="font-semibold">{osAberta.numero}</h2>
                   <p className="text-sm text-gray-500">{osAberta.lojas?.nome}</p>
+                  <p className="text-xs text-gray-400">{osAberta.lojas?.endereco}</p>
                 </div>
                 <button onClick={() => setOsAberta(null)} className="text-2xl text-gray-400">×</button>
               </div>
@@ -384,9 +453,17 @@ export default function OrdensPage() {
                     <p className="font-medium">{i + 1}. {item.descricao}</p>
                     {item.local && <p className="text-sm text-gray-500">Local: {item.local}</p>}
                     {item.feito && <span className="text-xs text-green-600">✓ Feito</span>}
+                    {item.fotos && item.fotos.length > 0 && (
+                      <div className="flex gap-2 mt-2 flex-wrap">
+                        {item.fotos.map((f: string, fi: number) => (
+                          <img key={fi} src={f} className="w-16 h-16 object-cover rounded" alt="" />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
                 {osAberta.nome_gerente && <p className="text-sm mt-2"><strong>Gerente:</strong> {osAberta.nome_gerente}</p>}
+                {osAberta.executado_por && <p className="text-sm"><strong>Executado por:</strong> {osAberta.executado_por}</p>}
               </div>
               <div className="p-4 border-t flex gap-2">
                 <button onClick={() => setOsAberta(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
