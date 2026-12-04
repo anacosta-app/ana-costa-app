@@ -275,14 +275,24 @@ export default function OrdensPage() {
             <div key={i} className="border rounded-xl p-3 mb-3">
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-sm">{i + 1}</div>
-                {tiposServico.length > 0 ? (
-                  <select value={item.descricao} onChange={e => updateItem(i, 'descricao', e.target.value)} className="flex-1 border rounded-lg px-3 py-2 text-sm">
-                    <option value="">Selecione o serviço</option>
-                    {tiposServico.map(t => <option key={t.id} value={t.nome}>{t.nome}</option>)}
-                  </select>
-                ) : (
-                  <input value={item.descricao} onChange={e => updateItem(i, 'descricao', e.target.value)} placeholder="Nome do serviço" className="flex-1 border rounded-lg px-3 py-2 text-sm" />
-                )}
+                <div className="flex-1">
+                  {tiposServico.length > 0 && (
+                    <select 
+                      value={tiposServico.find(t => t.nome === item.descricao) ? item.descricao : ''} 
+                      onChange={e => updateItem(i, 'descricao', e.target.value)} 
+                      className="w-full border rounded-lg px-3 py-2 text-sm mb-2"
+                    >
+                      <option value="">Selecionar serviço cadastrado</option>
+                      {tiposServico.map(t => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+                    </select>
+                  )}
+                  <input 
+                    value={item.descricao} 
+                    onChange={e => updateItem(i, 'descricao', e.target.value)} 
+                    placeholder="Ou digite o serviço" 
+                    className="w-full border rounded-lg px-3 py-2 text-sm" 
+                  />
+                </div>
                 {itens.length > 1 && (
                   <button type="button" onClick={() => removeItem(i)} className="text-red-400 text-xl">×</button>
                 )}
