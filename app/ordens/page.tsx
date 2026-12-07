@@ -74,9 +74,34 @@ export default function OrdensPage() {
     Array.from(files).forEach(file => {
       const reader = new FileReader()
       reader.onload = (ev) => {
-        const n = [...itens]
-        n[i].fotos = [...(n[i].fotos || []), ev.target?.result as string]
-        setItens(n)
+        const img = new Image()
+        img.onload = () => {
+          const canvas = document.createElement('canvas')
+          const maxWidth = 1200
+          const scale = Math.min(1, maxWidth / img.width)
+          canvas.width = img.width * scale
+          canvas.height = img.height * scale
+          const ctx = canvas.getContext('2d')
+          if (!ctx) return
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+
+          // Data e hora automáticas
+          const agora = new Date()
+          const dataHora = agora.toLocaleString('pt-BR', { 
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+          })
+          ctx.fillStyle = 'rgba(0,0,0,0.6)'
+          ctx.fillRect(8, canvas.height - 36, 220, 28)
+          ctx.fillStyle = '#fff'
+          ctx.font = 'bold 16px Arial'
+          ctx.fillText(dataHora, 16, canvas.height - 16)
+
+          const n = [...itens]
+          n[i].fotos = [...(n[i].fotos || []), canvas.toDataURL('image/jpeg', 0.8)]
+          setItens(n)
+        }
+        img.src = ev.target?.result as string
       }
       reader.readAsDataURL(file)
     })
@@ -230,7 +255,7 @@ export default function OrdensPage() {
     let y = 94
 
     os.itens?.forEach((item: any, idx: number) => {
-      if (y > 230) {
+      if (y > 220) {
         doc.addPage()
         addWatermark()
         y = 20
@@ -257,27 +282,29 @@ export default function OrdensPage() {
       }
 
       if (item.fotos && item.fotos.length > 0) {
-        y += 3
+        y += 4
         let x = 14
+        const fotoW = 85
+        const fotoH = 85
         item.fotos.forEach((foto: string) => {
-          if (x > 160) {
+          if (x + fotoW > pageWidth - 10) {
             x = 14
-            y += 48
+            y += fotoH + 8
           }
-          if (y > 230) {
+          if (y + fotoH > 250) {
             doc.addPage()
             addWatermark()
             y = 20
             x = 14
           }
           try {
-            doc.addImage(foto, 'JPEG', x, y, 40, 40)
+            doc.addImage(foto, 'JPEG', x, y, fotoW, fotoH)
           } catch (e) {}
-          x += 45
+          x += fotoW + 6
         })
-        y += 48
+        y += fotoH + 10
       }
-      y += 6
+      y += 4
     })
 
     if (os.observacoes) {
@@ -439,7 +466,7 @@ export default function OrdensPage() {
                 <div className="flex gap-2 mt-2 flex-wrap">
                   {item.fotos.map((f: string, fi: number) => (
                     <div key={fi} className="relative">
-                      <img src={f} className="w-16 h-16 object-cover rounded" alt="" />
+                      <img src={f} className="w-20 h-20 object-cover rounded" alt="" />
                       <button type="button" onClick={() => removeFoto(i, fi)} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 text-xs">×</button>
                     </div>
                   ))}
@@ -526,7 +553,7 @@ export default function OrdensPage() {
                     {item.fotos && item.fotos.length > 0 && (
                       <div className="flex gap-2 mt-2 flex-wrap">
                         {item.fotos.map((f: string, fi: number) => (
-                          <img key={fi} src={f} className="w-16 h-16 object-cover rounded" alt="" />
+                          <img key={fi} src={f} className="w-20 h-20 object-cover rounded" alt="" />
                         ))}
                       </div>
                     )}
