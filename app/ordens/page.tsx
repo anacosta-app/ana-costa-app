@@ -167,102 +167,141 @@ export default function OrdensPage() {
     }
   }
 
-  const gerarPDF = (os: any) => {
+  const gerarPDF = async (os: any) => {
     const doc = new jsPDF()
     const pageWidth = doc.internal.pageSize.getWidth()
     const pageHeight = doc.internal.pageSize.getHeight()
 
-    // Marca d'água
-    doc.setTextColor(200, 200, 200)
-    doc.setFontSize(40)
-    doc.setFont('helvetica', 'bold')
-    doc.text('ANA COSTA', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 45 })
+    // Carrega o logo
+    const logoImg = new Image()
+    logoImg.src = '/logo2.png'
+    await new Promise((resolve) => { logoImg.onload = resolve })
 
-    // Cabeçalho
-    doc.setFillColor(0, 0, 0)
-    doc.rect(0, 0, pageWidth, 40, 'F')
-    doc.setTextColor(255, 140, 0)
-    doc.setFontSize(16)
-    doc.setFont('helvetica', 'bold')
-    doc.text('PORTAS DE AÇO ANA COSTA', pageWidth / 2, 16, { align: 'center' })
-    doc.setFontSize(9)
-    doc.setTextColor(255, 255, 255)
-    doc.setFont('helvetica', 'normal')
-    doc.text('Tel: (13) 99627-1683  |  portasdeacoanacosta@gmail.com', pageWidth / 2, 25, { align: 'center' })
-    doc.text('Rua João Maria Horta, 30 - São Vicente/SP - CEP 11370-660', pageWidth / 2, 32, { align: 'center' })
+    const addWatermark = () => {
+      doc.saveGraphicsState()
+      doc.setGState(new doc.GState({ opacity: 0.08 }))
+      const wmSize = 120
+      doc.addImage(logoImg, 'PNG', (pageWidth - wmSize) / 2, (pageHeight - wmSize) / 2, wmSize, wmSize)
+      doc.restoreGraphicsState()
+    }
 
-    // Título
+    const addHeader = () => {
+      doc.setFillColor(0, 0, 0)
+      doc.rect(0, 0, pageWidth, 42, 'F')
+      doc.addImage(logoImg, 'PNG', 10, 6, 28, 28)
+      doc.setTextColor(255, 140, 0)
+      doc.setFontSize(14)
+      doc.setFont('helvetica', 'bold')
+      doc.text('PORTAS DE AÇO ANA COSTA', pageWidth / 2 + 10, 16, { align: 'center' })
+      doc.setFontSize(8)
+      doc.setTextColor(255, 255, 255)
+      doc.setFont('helvetica', 'normal')
+      doc.text('(13) 99627-1683  •  portasdeacoanacosta@gmail.com', pageWidth / 2 + 10, 24, { align: 'center' })
+      doc.text('Rua João Maria Horta, 30 - São Vicente/SP - CEP 11370-660', pageWidth / 2 + 10, 31, { align: 'center' })
+    }
+
+    addWatermark()
+    addHeader()
+
     doc.setTextColor(0, 0, 0)
-    doc.setFontSize(14)
+    doc.setFontSize(13)
     doc.setFont('helvetica', 'bold')
-    doc.text('RELATÓRIO DE ORDEM DE SERVIÇO', pageWidth / 2, 52, { align: 'center' })
+    doc.text('RELATÓRIO DE ORDEM DE SERVIÇO', pageWidth / 2, 54, { align: 'center' })
     doc.setFontSize(11)
-    doc.text('Nº ' + (os.numero || ''), pageWidth / 2, 60, { align: 'center' })
+    doc.text('Nº ' + (os.numero || ''), pageWidth / 2, 62, { align: 'center' })
 
-    // Dados da loja
     doc.setFontSize(10)
     doc.setFont('helvetica', 'bold')
-    doc.text('LOJA:', 15, 74)
+    doc.text('LOJA:', 14, 74)
     doc.setFont('helvetica', 'normal')
-    doc.text(os.lojas?.nome || '', 35, 74)
-    doc.setFont('helvetica', 'bold')
-    doc.text('ENDEREÇO:', 15, 82)
-    doc.setFont('helvetica', 'normal')
-    const endereco = [os.lojas?.endereco, os.lojas?.cidade].filter(Boolean).join(' - ')
-    doc.text(endereco || '', 45, 82)
+    doc.text(os.lojas?.nome || '', 32, 74)
 
-    // Serviços
-    let y = 98
     doc.setFont('helvetica', 'bold')
-    doc.text('SERVIÇOS REALIZADOS:', 15, y)
-    y += 8
+    doc.text('ENDEREÇO:', 14, 81)
     doc.setFont('helvetica', 'normal')
+    const end = [os.lojas?.endereco, os.lojas?.cidade].filter(Boolean).join(' - ')
+    doc.text(end || '', 42, 81)
+
+    let y = 94
 
     os.itens?.forEach((item: any, idx: number) => {
-      if (y > 250) { doc.addPage(); y = 20 }
+      if (y > 240) {
+        doc.addPage()
+        addWatermark()
+        y = 20
+      }
+
       doc.setFont('helvetica', 'bold')
-      doc.text(`${idx + 1}. ${item.descricao || 'Serviço'}`, 15, y)
+      doc.setFontSize(11)
+      doc.text(`${idx + 1}. ${item.descricao || 'Serviço'}`, 14, y)
+      y += 6
+
       doc.setFont('helvetica', 'normal')
-      y += 5
+      doc.setFontSize(9)
       if (item.local) {
-        doc.text(`Local: ${item.local}`, 20, y)
+        doc.text(`Local: ${item.local}`, 18, y)
         y += 5
       }
       if (item.feito) {
-        doc.setTextColor(0, 128, 0)
-        doc.text('✓ Concluído', 20, y)
+        doc.setTextColor(0, 120, 0)
+        doc.text('✓ Concluído', 18, y)
         doc.setTextColor(0, 0, 0)
         y += 5
       }
-      y += 4
+
+      if (item.fotos && item.fotos.length > 0) {
+        y += 3
+        let x = 14
+        item.fotos.forEach((foto: string) => {
+          if (x > 160) {
+            x = 14
+            y += 48
+          }
+          if (y > 240) {
+            doc.addPage()
+            addWatermark()
+            y = 20
+            x = 14
+          }
+          try {
+            doc.addImage(foto, 'JPEG', x, y, 40, 40)
+          } catch (e) {}
+          x += 45
+        })
+        y += 48
+      }
+      y += 6
     })
 
-    // Observações
     if (os.observacoes) {
-      y += 4
-      if (y > 250) { doc.addPage(); y = 20 }
+      if (y > 240) { doc.addPage(); addWatermark(); y = 20 }
       doc.setFont('helvetica', 'bold')
-      doc.text('OBSERVAÇÕES:', 15, y)
+      doc.setFontSize(10)
+      doc.text('OBSERVAÇÕES:', 14, y)
       y += 5
       doc.setFont('helvetica', 'normal')
-      const obsLines = doc.splitTextToSize(os.observacoes, 180)
-      doc.text(obsLines, 15, y)
-      y += obsLines.length * 5 + 4
+      doc.setFontSize(9)
+      const lines = doc.splitTextToSize(os.observacoes, 180)
+      doc.text(lines, 14, y)
+      y += lines.length * 4 + 6
     }
 
-    // Assinatura
-    y += 10
-    if (y > 250) { doc.addPage(); y = 20 }
-    doc.line(15, y, 90, y)
-    doc.text('Assinatura do Gerente', 15, y + 5)
-    if (os.nome_gerente) {
-      doc.text(os.nome_gerente, 15, y + 11)
-    }
+    if (y > 230) { doc.addPage(); addWatermark(); y = 30 }
 
-    // Rodapé
+    if (os.assinatura) {
+      try {
+        doc.addImage(os.assinatura, 'PNG', 14, y, 60, 25)
+      } catch (e) {}
+      y += 30
+    }
+    doc.line(14, y, 80, y)
     doc.setFontSize(8)
-    doc.setTextColor(120, 120, 120)
-    doc.text('Portas de Aço Ana Costa - Documento gerado automaticamente', pageWidth / 2, pageHeight - 10, { align: 'center' })
+    doc.text('Assinatura do Gerente', 14, y + 4)
+    if (os.nome_gerente) doc.text(os.nome_gerente, 14, y + 9)
+
+    doc.setFontSize(7)
+    doc.setTextColor(140, 140, 140)
+    doc.text('Portas de Aço Ana Costa - Documento gerado automaticamente', pageWidth / 2, pageHeight - 8, { align: 'center' })
 
     doc.save((os.numero || 'relatorio') + '.pdf')
   }
