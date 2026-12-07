@@ -190,7 +190,6 @@ export default function OrdensPage() {
     }
 
     const addHeader = () => {
-      // Sem fundo preto
       doc.addImage(logoImg, 'PNG', 10, 6, 28, 28)
       doc.setTextColor(255, 100, 0)
       doc.setFontSize(14)
@@ -201,7 +200,6 @@ export default function OrdensPage() {
       doc.setFont('helvetica', 'normal')
       doc.text('(13) 99627-1683  •  portasdeacoanacosta@gmail.com', pageWidth / 2 + 10, 24, { align: 'center' })
       doc.text('Rua João Maria Horta, 30 - São Vicente/SP - CEP 11370-660', pageWidth / 2 + 10, 31, { align: 'center' })
-      // Linha laranja embaixo
       doc.setDrawColor(255, 140, 0)
       doc.setLineWidth(0.8)
       doc.line(10, 40, pageWidth - 10, 40)
@@ -232,7 +230,7 @@ export default function OrdensPage() {
     let y = 94
 
     os.itens?.forEach((item: any, idx: number) => {
-      if (y > 240) {
+      if (y > 230) {
         doc.addPage()
         addWatermark()
         y = 20
@@ -240,8 +238,10 @@ export default function OrdensPage() {
 
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(11)
-      doc.text(`${idx + 1}. ${item.descricao || 'Serviço'}`, 14, y)
-      y += 6
+      const descricaoTexto = `${idx + 1}. ${item.descricao || 'Serviço'}`
+      const linhasDescricao = doc.splitTextToSize(descricaoTexto, 180)
+      doc.text(linhasDescricao, 14, y)
+      y += linhasDescricao.length * 5.5
 
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(9)
@@ -264,7 +264,7 @@ export default function OrdensPage() {
             x = 14
             y += 48
           }
-          if (y > 240) {
+          if (y > 230) {
             doc.addPage()
             addWatermark()
             y = 20
@@ -281,7 +281,7 @@ export default function OrdensPage() {
     })
 
     if (os.observacoes) {
-      if (y > 240) { doc.addPage(); addWatermark(); y = 20 }
+      if (y > 230) { doc.addPage(); addWatermark(); y = 20 }
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(10)
       doc.text('OBSERVAÇÕES:', 14, y)
@@ -293,7 +293,7 @@ export default function OrdensPage() {
       y += lines.length * 4 + 6
     }
 
-    if (y > 230) { doc.addPage(); addWatermark(); y = 30 }
+    if (y > 220) { doc.addPage(); addWatermark(); y = 30 }
 
     if (os.assinatura) {
       try {
