@@ -172,17 +172,21 @@ export default function OrdensPage() {
     const pageWidth = doc.internal.pageSize.getWidth()
     const pageHeight = doc.internal.pageSize.getHeight()
 
-    // Carrega o logo
     const logoImg = new Image()
     logoImg.src = '/logo2.png'
     await new Promise((resolve) => { logoImg.onload = resolve })
 
     const addWatermark = () => {
-      doc.saveGraphicsState()
-      doc.setGState(new doc.GState({ opacity: 0.08 }))
+      // @ts-ignore
+      const gState = doc.GState ? new (doc as any).GState({ opacity: 0.08 }) : null
+      if (gState) {
+        doc.saveGraphicsState()
+        // @ts-ignore
+        doc.setGState(gState)
+      }
       const wmSize = 120
       doc.addImage(logoImg, 'PNG', (pageWidth - wmSize) / 2, (pageHeight - wmSize) / 2, wmSize, wmSize)
-      doc.restoreGraphicsState()
+      if (gState) doc.restoreGraphicsState()
     }
 
     const addHeader = () => {
