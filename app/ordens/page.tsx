@@ -75,7 +75,7 @@ export default function OrdensPage() {
       const reader = new FileReader()
       reader.onload = (ev) => {
         const n = [...itens]
-        n[i].fotos = [...n[i].fotos, ev.target?.result as string]
+        n[i].fotos = [...(n[i].fotos || []), ev.target?.result as string]
         setItens(n)
       }
       reader.readAsDataURL(file)
@@ -96,8 +96,10 @@ export default function OrdensPage() {
     const ctx = c.getContext('2d')
     if (!ctx) return
     const r = c.getBoundingClientRect()
-    const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left
-    const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY
+    const x = clientX - r.left
+    const y = clientY - r.top
     ctx.beginPath()
     ctx.moveTo(x, y)
   }
@@ -109,11 +111,14 @@ export default function OrdensPage() {
     const ctx = c.getContext('2d')
     if (!ctx) return
     const r = c.getBoundingClientRect()
-    const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left
-    const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY
+    const x = clientX - r.left
+    const y = clientY - r.top
     ctx.lineTo(x, y)
     ctx.strokeStyle = '#000'
     ctx.lineWidth = 2
+    ctx.lineCap = 'round'
     ctx.stroke()
   }
 
@@ -165,44 +170,52 @@ export default function OrdensPage() {
   const gerarPDF = (os: any) => {
     const doc = new jsPDF()
     const pageWidth = doc.internal.pageSize.getWidth()
-    
-    // Header
+    const pageHeight = doc.internal.pageSize.getHeight()
+
+    // Marca d'água
+    doc.setTextColor(200, 200, 200)
+    doc.setFontSize(40)
+    doc.setFont('helvetica', 'bold')
+    doc.text('ANA COSTA', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 45 })
+
+    // Cabeçalho
     doc.setFillColor(0, 0, 0)
-    doc.rect(0, 0, pageWidth, 35, 'F')
-    doc.setTextColor(255, 165, 0)
-    doc.setFontSize(18)
-    doc.text('PORTAS DE AÇO ANA COSTA', pageWidth / 2, 15, { align: 'center' })
-    doc.setFontSize(10)
+    doc.rect(0, 0, pageWidth, 40, 'F')
+    doc.setTextColor(255, 140, 0)
+    doc.setFontSize(16)
+    doc.setFont('helvetica', 'bold')
+    doc.text('PORTAS DE AÇO ANA COSTA', pageWidth / 2, 16, { align: 'center' })
+    doc.setFontSize(9)
     doc.setTextColor(255, 255, 255)
-    doc.text('Tel: (13) 99627-1683', pageWidth / 2, 23, { align: 'center' })
-    doc.text('portasdeacoanacosta@gmail.com', pageWidth / 2, 29, { align: 'center' })
+    doc.setFont('helvetica', 'normal')
+    doc.text('Tel: (13) 99627-1683  |  portasdeacoanacosta@gmail.com', pageWidth / 2, 25, { align: 'center' })
+    doc.text('Rua João Maria Horta, 30 - São Vicente/SP - CEP 11370-660', pageWidth / 2, 32, { align: 'center' })
 
     // Título
     doc.setTextColor(0, 0, 0)
-    doc.setFontSize(16)
-    doc.text('RELATÓRIO DE SERVIÇO', pageWidth / 2, 48, { align: 'center' })
-    doc.setFontSize(12)
-    doc.text('Nº ' + (os.numero || ''), pageWidth / 2, 56, { align: 'center' })
+    doc.setFontSize(14)
+    doc.setFont('helvetica', 'bold')
+    doc.text('RELATÓRIO DE ORDEM DE SERVIÇO', pageWidth / 2, 52, { align: 'center' })
+    doc.setFontSize(11)
+    doc.text('Nº ' + (os.numero || ''), pageWidth / 2, 60, { align: 'center' })
 
     // Dados da loja
-    doc.setFontSize(11)
+    doc.setFontSize(10)
     doc.setFont('helvetica', 'bold')
-    doc.text('LOJA:', 15, 70)
+    doc.text('LOJA:', 15, 74)
     doc.setFont('helvetica', 'normal')
-    doc.text(os.lojas?.nome || '', 35, 70)
+    doc.text(os.lojas?.nome || '', 35, 74)
     doc.setFont('helvetica', 'bold')
-    doc.text('ENDEREÇO:', 15, 78)
+    doc.text('ENDEREÇO:', 15, 82)
     doc.setFont('helvetica', 'normal')
-    doc.text(os.lojas?.endereco || '', 45, 78)
-    if (os.lojas?.cidade) {
-      doc.text(os.lojas.cidade, 45, 84)
-    }
+    const endereco = [os.lojas?.endereco, os.lojas?.cidade].filter(Boolean).join(' - ')
+    doc.text(endereco || '', 45, 82)
 
     // Serviços
-    let y = 100
+    let y = 98
     doc.setFont('helvetica', 'bold')
     doc.text('SERVIÇOS REALIZADOS:', 15, y)
-    y += 10
+    y += 8
     doc.setFont('helvetica', 'normal')
 
     os.itens?.forEach((item: any, idx: number) => {
@@ -210,46 +223,46 @@ export default function OrdensPage() {
       doc.setFont('helvetica', 'bold')
       doc.text(`${idx + 1}. ${item.descricao || 'Serviço'}`, 15, y)
       doc.setFont('helvetica', 'normal')
-      y += 6
+      y += 5
       if (item.local) {
         doc.text(`Local: ${item.local}`, 20, y)
-        y += 6
+        y += 5
       }
       if (item.feito) {
         doc.setTextColor(0, 128, 0)
         doc.text('✓ Concluído', 20, y)
         doc.setTextColor(0, 0, 0)
-        y += 6
+        y += 5
       }
       y += 4
     })
 
     // Observações
     if (os.observacoes) {
-      y += 5
+      y += 4
       if (y > 250) { doc.addPage(); y = 20 }
       doc.setFont('helvetica', 'bold')
       doc.text('OBSERVAÇÕES:', 15, y)
-      y += 6
+      y += 5
       doc.setFont('helvetica', 'normal')
       const obsLines = doc.splitTextToSize(os.observacoes, 180)
       doc.text(obsLines, 15, y)
-      y += obsLines.length * 6
+      y += obsLines.length * 5 + 4
     }
 
     // Assinatura
-    y += 15
+    y += 10
     if (y > 250) { doc.addPage(); y = 20 }
-    doc.text('_________________________________', 15, y)
-    doc.text('Assinatura do Gerente', 15, y + 6)
+    doc.line(15, y, 90, y)
+    doc.text('Assinatura do Gerente', 15, y + 5)
     if (os.nome_gerente) {
-      doc.text(os.nome_gerente, 15, y + 12)
+      doc.text(os.nome_gerente, 15, y + 11)
     }
 
     // Rodapé
     doc.setFontSize(8)
-    doc.setTextColor(150, 150, 150)
-    doc.text('Portas de Aço Ana Costa - Rua João Maria Horta, 30 - São Vicente/SP', pageWidth / 2, 285, { align: 'center' })
+    doc.setTextColor(120, 120, 120)
+    doc.text('Portas de Aço Ana Costa - Documento gerado automaticamente', pageWidth / 2, pageHeight - 10, { align: 'center' })
 
     doc.save((os.numero || 'relatorio') + '.pdf')
   }
@@ -271,14 +284,14 @@ export default function OrdensPage() {
     if (editandoId) {
       const { error } = await supabase.from('ordens_servico').update(dados).eq('id', editandoId)
       setSalvando(false)
-      if (error) { setMensagem('Erro ao salvar: ' + error.message); return }
+      if (error) { setMensagem('Erro ao salvar'); return }
       setMensagem('OS atualizada com sucesso!')
       cancelarEdicao()
     } else {
       const numero = 'OS-' + Date.now().toString().slice(-6)
       const { error } = await supabase.from('ordens_servico').insert({ ...dados, numero, criado_por: userName })
       setSalvando(false)
-      if (error) { setMensagem('Erro ao salvar: ' + error.message); return }
+      if (error) { setMensagem('Erro ao salvar'); return }
       setMensagem('OS criada com sucesso!')
       setItens([{ descricao: '', local: '', fotos: [], feito: false }])
       setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setLojaId('')
@@ -399,9 +412,20 @@ export default function OrdensPage() {
 
           <div className="mb-3">
             <p className="text-sm mb-1">Assinatura do gerente:</p>
-            <canvas ref={canvasRef} width={300} height={100} className="border rounded-lg bg-white w-full"
-              onMouseDown={startDraw} onMouseMove={draw} onMouseUp={stopDraw} onMouseLeave={stopDraw}
-              onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw} />
+            <canvas
+              ref={canvasRef}
+              width={300}
+              height={120}
+              className="border rounded-lg bg-white w-full"
+              style={{ touchAction: 'none' }}
+              onMouseDown={startDraw}
+              onMouseMove={draw}
+              onMouseUp={stopDraw}
+              onMouseLeave={stopDraw}
+              onTouchStart={(e) => { e.preventDefault(); startDraw(e) }}
+              onTouchMove={(e) => { e.preventDefault(); draw(e) }}
+              onTouchEnd={(e) => { e.preventDefault(); stopDraw() }}
+            />
             <button type="button" onClick={limparAssinatura} className="text-sm text-gray-500 mt-1">Limpar</button>
           </div>
 
