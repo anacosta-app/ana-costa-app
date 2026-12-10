@@ -324,7 +324,6 @@ export default function OrdensPage() {
 
     if (y > 220) { doc.addPage(); addWatermark(); y = 30 }
 
-    // Prioridade: data manual > created_at > data de hoje
     let dataOS = new Date().toLocaleDateString('pt-BR')
     if (os.data_manual) {
       dataOS = os.data_manual
@@ -362,13 +361,14 @@ export default function OrdensPage() {
     e.preventDefault()
     if (!lojaId) { setMensagem('Selecione uma loja'); return }
     setSalvando(true)
+    setMensagem('')
 
     const dados = {
       loja_id: lojaId,
       observacoes,
       nome_gerente: nomeGerente,
       executado_por: executadoPor,
-      data_manual: dataManual,
+      data_manual: dataManual || null,
       assinatura,
       itens: itens.filter(i => i.descricao || (i.fotos && i.fotos.length > 0))
     }
@@ -376,14 +376,20 @@ export default function OrdensPage() {
     if (editandoId) {
       const { error } = await supabase.from('ordens_servico').update(dados).eq('id', editandoId)
       setSalvando(false)
-      if (error) { setMensagem('Erro ao salvar'); return }
+      if (error) { 
+        setMensagem('Erro ao salvar: ' + error.message)
+        return 
+      }
       setMensagem('OS atualizada com sucesso!')
       cancelarEdicao()
     } else {
       const numero = 'OS-' + Date.now().toString().slice(-6)
       const { error } = await supabase.from('ordens_servico').insert({ ...dados, numero, criado_por: userName })
       setSalvando(false)
-      if (error) { setMensagem('Erro ao salvar'); return }
+      if (error) { 
+        setMensagem('Erro ao salvar: ' + error.message)
+        return 
+      }
       setMensagem('OS criada com sucesso!')
       setItens([{ descricao: '', local: '', fotos: [], feito: false }])
       setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setDataManual(''); setLojaId('')
@@ -410,7 +416,11 @@ export default function OrdensPage() {
       </header>
 
       <div className="p-4">
-        {mensagem && <div className="bg-green-100 text-green-700 p-3 rounded-xl mb-4 text-center text-sm">{mensagem}</div>}
+        {mensagem && (
+          <div className={`p-3 rounded-xl mb-4 text-center text-sm ${mensagem.includes('Erro') ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+            {mensagem}
+          </div>
+        )}
 
         {isAdmin && (
           <div className="bg-white rounded-2xl shadow-sm mb-4 p-4">
