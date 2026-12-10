@@ -321,7 +321,6 @@ export default function OrdensPage() {
 
     if (y > 220) { doc.addPage(); addWatermark(); y = 30 }
 
-    // Data atual ao lado do nome do gerente
     const dataAtual = new Date().toLocaleDateString('pt-BR')
 
     if (os.assinatura) {
@@ -330,11 +329,12 @@ export default function OrdensPage() {
       } catch (e) {}
       y += 30
     }
-    doc.line(14, y, 90, y)
+    doc.line(14, y, 80, y)
     doc.setFontSize(8)
     doc.text('Assinatura do Gerente', 14, y + 4)
     if (os.nome_gerente) {
-      doc.text(`${os.nome_gerente}  -  ${dataAtual}`, 14, y + 9)
+      doc.text(os.nome_gerente, 14, y + 9)
+      doc.text(dataAtual, 14, y + 14)
     }
 
     doc.setFontSize(7)
