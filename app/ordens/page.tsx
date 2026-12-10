@@ -13,6 +13,7 @@ export default function OrdensPage() {
   const [observacoes, setObservacoes] = useState('')
   const [nomeGerente, setNomeGerente] = useState('')
   const [executadoPor, setExecutadoPor] = useState('')
+  const [dataManual, setDataManual] = useState('')
   const [assinatura, setAssinatura] = useState<string | null>(null)
   const [itens, setItens] = useState<any[]>([{ descricao: '', local: '', fotos: [], feito: false }])
   const [osAberta, setOsAberta] = useState<any | null>(null)
@@ -165,6 +166,7 @@ export default function OrdensPage() {
     setObservacoes(os.observacoes || '')
     setNomeGerente(os.nome_gerente || '')
     setExecutadoPor(os.executado_por || '')
+    setDataManual(os.data_manual || '')
     setAssinatura(os.assinatura || null)
     setItens(os.itens?.length > 0 ? os.itens.map((it: any) => ({ ...it, fotos: it.fotos || [] })) : [{ descricao: '', local: '', fotos: [], feito: false }])
     setOsAberta(null)
@@ -177,6 +179,7 @@ export default function OrdensPage() {
     setObservacoes('')
     setNomeGerente('')
     setExecutadoPor('')
+    setDataManual('')
     setAssinatura(null)
     setItens([{ descricao: '', local: '', fotos: [], feito: false }])
     limparAssinatura()
@@ -321,13 +324,17 @@ export default function OrdensPage() {
 
     if (y > 220) { doc.addPage(); addWatermark(); y = 30 }
 
-    // Usa a data de criação da OS (para as já feitas e as novas)
-    let dataOS = ''
-    if (os.created_at) {
-      const d = new Date(os.created_at)
-      dataOS = d.toLocaleDateString('pt-BR')
-    } else {
-      dataOS = new Date().toLocaleDateString('pt-BR')
+    // Prioridade: data manual > created_at > data de hoje
+    let dataOS = new Date().toLocaleDateString('pt-BR')
+    if (os.data_manual) {
+      dataOS = os.data_manual
+    } else if (os.created_at) {
+      try {
+        const d = new Date(os.created_at)
+        if (!isNaN(d.getTime())) {
+          dataOS = d.toLocaleDateString('pt-BR')
+        }
+      } catch (e) {}
     }
 
     if (os.assinatura) {
@@ -341,8 +348,8 @@ export default function OrdensPage() {
     doc.text('Assinatura do Gerente', 14, y + 4)
     if (os.nome_gerente) {
       doc.text(os.nome_gerente, 14, y + 9)
-      doc.text(dataOS, 14, y + 14)
     }
+    doc.text(dataOS, 14, y + 14)
 
     doc.setFontSize(7)
     doc.setTextColor(140, 140, 140)
@@ -361,6 +368,7 @@ export default function OrdensPage() {
       observacoes,
       nome_gerente: nomeGerente,
       executado_por: executadoPor,
+      data_manual: dataManual,
       assinatura,
       itens: itens.filter(i => i.descricao || (i.fotos && i.fotos.length > 0))
     }
@@ -378,7 +386,7 @@ export default function OrdensPage() {
       if (error) { setMensagem('Erro ao salvar'); return }
       setMensagem('OS criada com sucesso!')
       setItens([{ descricao: '', local: '', fotos: [], feito: false }])
-      setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setLojaId('')
+      setObservacoes(''); setNomeGerente(''); setExecutadoPor(''); setDataManual(''); setLojaId('')
     }
     carregar()
   }
@@ -492,6 +500,17 @@ export default function OrdensPage() {
 
           <input value={nomeGerente} onChange={e => setNomeGerente(e.target.value)} placeholder="Nome do gerente" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
           <input value={executadoPor} onChange={e => setExecutadoPor(e.target.value)} placeholder="Executado por" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" />
+          
+          <div className="mb-2">
+            <label className="text-sm text-gray-600">Data (opcional - deixe em branco para usar a data automática):</label>
+            <input 
+              type="date" 
+              value={dataManual} 
+              onChange={e => setDataManual(e.target.value)} 
+              className="w-full border rounded-lg px-3 py-2 text-sm mt-1" 
+            />
+          </div>
+
           <textarea value={observacoes} onChange={e => setObservacoes(e.target.value)} placeholder="Observações" className="w-full border rounded-lg px-3 py-2 text-sm mb-2" rows={2} />
 
           <div className="mb-3">
@@ -572,6 +591,7 @@ export default function OrdensPage() {
                 ))}
                 {osAberta.nome_gerente && <p className="text-sm mt-2"><strong>Gerente:</strong> {osAberta.nome_gerente}</p>}
                 {osAberta.executado_por && <p className="text-sm"><strong>Executado por:</strong> {osAberta.executado_por}</p>}
+                {osAberta.data_manual && <p className="text-sm"><strong>Data:</strong> {osAberta.data_manual}</p>}
               </div>
               <div className="p-4 border-t flex gap-2">
                 <button onClick={() => setOsAberta(null)} className="flex-1 py-2 border rounded-xl text-sm">Fechar</button>
