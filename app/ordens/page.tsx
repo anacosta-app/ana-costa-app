@@ -321,7 +321,14 @@ export default function OrdensPage() {
 
     if (y > 220) { doc.addPage(); addWatermark(); y = 30 }
 
-    const dataAtual = new Date().toLocaleDateString('pt-BR')
+    // Usa a data de criação da OS (para as já feitas e as novas)
+    let dataOS = ''
+    if (os.created_at) {
+      const d = new Date(os.created_at)
+      dataOS = d.toLocaleDateString('pt-BR')
+    } else {
+      dataOS = new Date().toLocaleDateString('pt-BR')
+    }
 
     if (os.assinatura) {
       try {
@@ -334,7 +341,7 @@ export default function OrdensPage() {
     doc.text('Assinatura do Gerente', 14, y + 4)
     if (os.nome_gerente) {
       doc.text(os.nome_gerente, 14, y + 9)
-      doc.text(dataAtual, 14, y + 14)
+      doc.text(dataOS, 14, y + 14)
     }
 
     doc.setFontSize(7)
